@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CameraIcon, ScanTextIcon, XIcon } from './icons.jsx'
+import { useSuppressDock } from '../lib/nativeDock.js'
 
 const COPY = {
   'pre-api': {
@@ -28,6 +29,7 @@ const TIPS = [
  * variant = 'post-api'  → LLM came back with low confidence / partial list
  */
 export function BlurRetakeSheet({ variant = 'pre-api', onRetake, onContinue }) {
+  useSuppressDock()
   const [visible, setVisible] = useState(false)
   const copy = COPY[variant] || COPY['pre-api']
 

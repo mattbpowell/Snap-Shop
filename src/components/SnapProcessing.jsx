@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { categoryStyle } from '../utils/categoryStyle.js'
 import { toTitleCase } from '../utils/titleCase.js'
+import { useSuppressDock } from '../lib/nativeDock.js'
 
 /**
  * Full-screen "the AI is working" moment.
@@ -40,9 +41,13 @@ const SPARKLES = [
 ]
 
 export function SnapProcessing({ preview, text, status, progress, done, finalCount }) {
+  useSuppressDock()
   const items = progress?.items || []
   const typing = progress?.typing || ''
   const hasStream = items.length > 0 || typing.length > 0
+  const headerKeys = new Set(
+    items.filter(i => !i.forDishes?.length).map(i => String(i.name).toLowerCase().trim())
+  )
   const hints = preview ? HINTS_PHOTO : HINTS_TEXT
 
   const [hintIdx, setHintIdx] = useState(0)
@@ -182,7 +187,9 @@ export function SnapProcessing({ preview, text, status, progress, done, finalCou
           <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
             {items.map((item, i) => {
               const st = categoryStyle(item.section)
-              const dishes = Array.isArray(item.forDishes) ? item.forDishes.filter(Boolean) : []
+              // Only show "for X" once X itself is on the list (see sanitizeParents).
+              const dishes = (Array.isArray(item.forDishes) ? item.forDishes : [])
+                .filter(d => d && headerKeys.has(String(d).toLowerCase().trim()))
               return (
                 // The name was just shown typing in this exact spot, so it
                 // settles in place; only the dot + emoji pop to mark "done".

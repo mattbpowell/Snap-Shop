@@ -14,5 +14,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppleLLMPlugin())
         bridge?.registerPluginInstance(NativePrintPlugin())
         bridge?.registerPluginInstance(SystemAppearancePlugin())
+        bridge?.registerPluginInstance(NativeDockPlugin())
     }
 }

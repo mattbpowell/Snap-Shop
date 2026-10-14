@@ -83,7 +83,7 @@ struct ParsedGroceryItem {
     @Guide(description: "The grocery store section where this item is typically found.")
     let section: GrocerySection
 
-    @Guide(description: "If this item is an INGREDIENT needed to make one or more dishes or meals the user named, list those dish names here. Leave this empty for items the user listed directly (e.g. 'milk', 'eggs').")
+    @Guide(description: "Only for an INGREDIENT you added because the user wrote a dish or meal: the exact name of that written dish (which you also output as its own entry). Empty for every item the user listed directly, and empty for everything when the input names no dishes. Never invent a dish.")
     let forDishes: [String]
 
     @Guide(description: "True when the shopper should double-check this entry: the writing was ambiguous, it is personal shorthand (e.g. a name possessive like \"Tabby's decaf\"), the product has meaningfully different variants to choose between, or you corrected it with low confidence. False for clearly readable, unambiguous items and for ingredients you generated for a dish.")

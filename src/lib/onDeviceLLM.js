@@ -81,7 +81,9 @@ IGNORE anything that is part of the stationery, template, or background rather t
 
 For each WRITTEN entry, decide whether it is a shopping ITEM or a DISH/MEAL name:
 - ITEM (e.g. "milk", "eggs", "sriracha", "paper towels"): output it once, cleaned — fix spelling, use Title Case — with forDishes EMPTY.
-- DISH or MEAL (e.g. "Tacos", "Spaghetti", "Smoothies"): output the dish name itself as one entry (forDishes empty, so it stays as a header), AND output 4 to 8 concrete ingredients needed to make that dish, each with forDishes set to that dish's name. Meal plans often annotate dishes with days ("Tacos Tuesday", "Wed: spaghetti") — strip the day words; the dish is "Tacos", not "Tacos Tuesday".
+- DISH or MEAL that the person actually WROTE (a cooked meal name rather than a product): output the dish name itself as one entry (forDishes empty, so it stays as a header), AND output 4 to 8 concrete ingredients needed to make that dish, each with forDishes set to exactly that written dish name. Meal plans often annotate dishes with weekdays ("<Dish> Tuesday", "Wed: <dish>") — strip the day words from the dish name.
+
+forDishes is ONLY for ingredients you generated for a dish that appears in the photo. Most lists contain no dishes at all — then every forDishes is empty. Never attach a dish that is not written in the photo, and never attach one dish to everything.
 - An ingredient needed by MULTIPLE written dishes: output it once, with every relevant dish in forDishes.
 
 Each output must be a real, concrete shoppable product with its correct store section. Do not invent items unrelated to what is written. Bias toward keeping real written entries; the user can delete extras.
@@ -107,7 +109,7 @@ export async function parseImageOnDevice(imageBase64, onProgress) {
     PARSE_TIMEOUT_MS,
     'AppleLLM.parseImage'
   ))
-  return (Array.isArray(items) ? items : []).map(normalizeItem).filter(Boolean)
+  return sanitizeParents((Array.isArray(items) ? items : []).map(normalizeItem).filter(Boolean))
 }
 
 /**
@@ -134,6 +136,30 @@ async function withProgress(onProgress, run) {
   } finally {
     try { await handle?.remove() } catch {}
   }
+}
+
+/**
+ * Drop "for <Dish>" links that point at a dish that isn't really there.
+ * A parent is kept only if the model ALSO output that dish as its own
+ * header entry, or (typed path) the dish name appears in what the user
+ * typed. Stops the small model from tagging everything "for Tacos" when no
+ * tacos exist.
+ */
+export function sanitizeParents(items, sourceText = '') {
+  const key = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const headers = new Set(items.filter(i => !i.parents?.length).map(i => key(i.name)))
+  const source = key(sourceText)
+  return items.map(item => {
+    if (!item.parents?.length) return item
+    const parents = item.parents.filter(d => {
+      const k = key(d)
+      return k && (headers.has(k) || (source && ` ${source} `.includes(` ${k} `)))
+    })
+    if (parents.length !== item.parents.length) {
+      console.log(`[onDeviceLLM] dropped bogus dish link(s) on "${item.name}":`, item.parents.filter(d => !parents.includes(d)))
+    }
+    return { ...item, parents }
+  })
 }
 
 // Normalize one raw plugin item into our shape. `section` is already one of
@@ -185,11 +211,12 @@ export async function parseOcrLines(rawTexts) {
 
 // ── Free-form typed text → list (with dish nesting) ─────────────────────────
 
-const FREEFORM_INSTRUCTIONS = `The user typed a shopping note. Each comma- or newline-separated entry is either a literal shopping item (e.g. "milk", "eggs", "sriracha") or the name of a dish or meal (e.g. "Tacos", "Spaghetti", "Breakfast Smoothies").
+const FREEFORM_INSTRUCTIONS = `The user typed a shopping note. Each comma- or newline-separated entry is either a literal shopping item (e.g. "milk", "eggs", "sriracha") or the name of a dish or meal the user wants to cook.
 
 Produce the full shopping list:
 - For each LITERAL item the user typed: output it cleaned, with forDishes EMPTY. Never attach a dish to an item the user typed directly.
-- For each DISH the user named: output the dish name itself as one item (forDishes empty, so it stays as a header), AND output 4 to 8 specific ingredients needed to make that dish, each with forDishes set to that dish's name.
+- For each DISH the user named: output the dish name itself as one item (forDishes empty, so it stays as a header), AND output 4 to 8 specific ingredients needed to make that dish, each with forDishes set to exactly that dish's name as the user wrote it.
+- forDishes may ONLY contain dish names that appear in the user's note. If the note names no dishes, every forDishes is empty.
 - If an ingredient is needed for MULTIPLE named dishes, output it once with every relevant dish in forDishes.
 
 Each item must be a real, concrete, shoppable product. Assign every item its correct store section. Do not pad with items unrelated to what the user wrote.
@@ -207,7 +234,7 @@ export async function parseFreeFormText(userText, onProgress) {
     PARSE_TIMEOUT_MS,
     'AppleLLM.parseGroceryList (text)'
   ))
-  return (Array.isArray(items) ? items : []).map(normalizeItem).filter(Boolean)
+  return sanitizeParents((Array.isArray(items) ? items : []).map(normalizeItem).filter(Boolean), userText)
 }
 
 // ── Specify (suggest more specific items) ───────────────────────────────────
@@ -217,7 +244,7 @@ const SUGGEST_INSTRUCTIONS = `You expand one shopping-list entry into 5–8 more
 The user message is a JSON object: { "item": "<entry>", "hint": "<optional note>" }.
 
 Classify the entry and respond accordingly:
-- MEAL or DISH (e.g. "Tacos") → the specific ingredients used to make it.
+- MEAL or DISH → the specific ingredients used to make it.
 - GENERIC CATEGORY (e.g. "Fruit", "Cleaning Supplies") → distinct specific items in that category.
 - ALREADY-SPECIFIC ITEM (e.g. "Corn Dogs", "Greek Yogurt") → brand names or product varieties of that exact item; all suggestions must be the SAME kind of thing.
 

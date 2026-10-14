@@ -9,9 +9,10 @@
  * Screens position their CTA with dockCtaStyle(collapsed) so it drops down
  * beside the shutter when the bar is tucked away.
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ApertureIcon, CartIcon } from './icons.jsx'
 import { useDockCollapsed, resetDock } from '../hooks/useDockCollapsed.js'
+import { nativeDockEnabled, onDockTap, setDockState } from '../lib/nativeDock.js'
 
 const SAFE = 'env(safe-area-inset-bottom, 0px)'
 const SHUTTER = 62
@@ -35,9 +36,29 @@ export function dockCtaStyle(collapsed) {
 export function BottomNav({ screen, list, onNavigate }) {
   const hasList = Boolean(list?.items?.length)
   const collapsed = useDockCollapsed()
+  const [useNative, setUseNative] = useState(nativeDockEnabled())
 
   // New screen → start expanded.
   useEffect(() => { resetDock() }, [screen])
+
+  // iOS: drive the native Liquid Glass bar instead of rendering the CSS one.
+  useEffect(() => {
+    const off = () => setUseNative(false)
+    window.addEventListener('nativedock:disabled', off)
+    return () => window.removeEventListener('nativedock:disabled', off)
+  }, [])
+  useEffect(() => {
+    if (!useNative) return
+    onDockTap(target => target && onNavigate(target))
+  }, [useNative, onNavigate])
+  useEffect(() => {
+    if (!useNative) return
+    setDockState({ visible: true, screen, hasList, collapsed })
+  }, [useNative, screen, hasList, collapsed])
+  // Unmounted (e.g. full-screen shopping mode) → hide the native bar.
+  useEffect(() => () => setDockState({ visible: false }), [])
+
+  if (useNative) return null
 
   const snapActive = screen === 'upload'
 
