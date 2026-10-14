@@ -81,11 +81,11 @@ export function SuggestionsPanel({
 
   return (
     <div className="px-4 pb-3 -mt-1 animate-fade-up">
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3">
+      <div className="rounded-xl border border-ink-200 bg-ink-50/70 p-3">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <SparkleIcon size={13} className="text-brand-600 flex-none" />
-            <span className="text-xs font-medium text-neutral-700 truncate">
+            <span className="text-xs font-medium text-ink-700 truncate">
               Make “{itemName}” more specific
             </span>
           </div>
@@ -93,15 +93,15 @@ export function SuggestionsPanel({
             type="button"
             onClick={onClose}
             aria-label="Close suggestions"
-            className="flex-none w-7 h-7 flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-white transition"
+            className="flex-none w-7 h-7 flex items-center justify-center rounded-full text-ink-400 hover:text-ink-700 hover:bg-white transition"
           >
             <XIcon size={14} />
           </button>
         </div>
 
         {loading && (
-          <div className="py-4 flex items-center justify-center gap-2 text-sm text-neutral-500">
-            <span className="w-3.5 h-3.5 border-2 border-neutral-300 border-t-brand-600 rounded-full animate-spin" />
+          <div className="py-4 flex items-center justify-center gap-2 text-sm text-ink-500">
+            <span className="w-3.5 h-3.5 border-2 border-ink-300 border-t-brand-600 rounded-full animate-spin" />
             Thinking…
           </div>
         )}
@@ -111,7 +111,7 @@ export function SuggestionsPanel({
         )}
 
         {!loading && !error && suggestions.length === 0 && (
-          <div className="py-2 text-sm text-neutral-500">
+          <div className="py-2 text-sm text-ink-500">
             No suggestions came back. Try a slightly different word.
           </div>
         )}
@@ -139,15 +139,15 @@ export function SuggestionsPanel({
                           'flex-none w-5 h-5 rounded-md flex items-center justify-center transition ' +
                           (isSelected
                             ? 'bg-brand-600 text-white'
-                            : 'bg-white border-[1.5px] border-neutral-300 text-transparent')
+                            : 'bg-white border-[1.5px] border-ink-300 text-transparent')
                         }
                       >
                         <CheckIcon size={12} strokeWidth={2.6} />
                       </span>
-                      <span className="flex-1 min-w-0 truncate text-neutral-900">
+                      <span className="flex-1 min-w-0 truncate text-ink-900">
                         {s.name}
                       </span>
-                      <span className="text-[11px] uppercase tracking-wider text-neutral-400">
+                      <span className="text-[11px] uppercase tracking-wider text-ink-400">
                         {s.category}
                       </span>
                     </button>
@@ -157,7 +157,7 @@ export function SuggestionsPanel({
             </ul>
 
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-              <span className="text-[11px] text-neutral-400 mr-auto">
+              <span className="text-[11px] text-ink-400 mr-auto">
                 {chosen.length} selected
               </span>
               <button

@@ -56,13 +56,13 @@ export function BlurRetakeSheet({ variant = 'pre-api', onRetake, onContinue }) {
           (visible ? 'translate-y-0' : 'translate-y-full')
         }
       >
-        <div className="w-10 h-1 bg-neutral-200 rounded-full mx-auto mb-5" aria-hidden="true" />
+        <div className="w-10 h-1 bg-ink-200 rounded-full mx-auto mb-5" aria-hidden="true" />
 
         <button
           type="button"
           onClick={onContinue}
           aria-label="Close"
-          className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition"
+          className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-ink-400 hover:text-ink-700 hover:bg-ink-100 transition"
         >
           <XIcon size={16} />
         </button>
@@ -74,18 +74,18 @@ export function BlurRetakeSheet({ variant = 'pre-api', onRetake, onContinue }) {
           <Icon size={26} strokeWidth={1.6} />
         </div>
 
-        <h2 className="text-base font-semibold text-neutral-900 text-center mb-1 tracking-tight">
+        <h2 className="text-base font-semibold text-ink-900 text-center mb-1 tracking-tight">
           {copy.title}
         </h2>
-        <p className="text-sm text-neutral-500 text-center leading-relaxed mb-5">
+        <p className="text-sm text-ink-500 text-center leading-relaxed mb-5">
           {copy.body}
         </p>
 
         <ul className="space-y-2 mb-6">
           {TIPS.map((tip, i) => (
-            <li key={i} className="flex items-center gap-2.5 text-sm text-neutral-700">
+            <li key={i} className="flex items-center gap-2.5 text-sm text-ink-700">
               <span
-                className="flex-none w-5 h-5 rounded-full bg-neutral-100 text-neutral-500 text-[11px] font-semibold flex items-center justify-center"
+                className="flex-none w-5 h-5 rounded-full bg-ink-100 text-ink-500 text-[11px] font-semibold flex items-center justify-center"
                 aria-hidden="true"
               >
                 {i + 1}
@@ -106,7 +106,7 @@ export function BlurRetakeSheet({ variant = 'pre-api', onRetake, onContinue }) {
         <button
           type="button"
           onClick={onContinue}
-          className="w-full min-h-[44px] rounded-xl bg-neutral-100 text-neutral-600 font-medium text-sm hover:bg-neutral-200 transition"
+          className="w-full min-h-[44px] rounded-xl bg-ink-100 text-ink-600 font-medium text-sm hover:bg-ink-200 transition"
         >
           {copy.secondaryCTA}
         </button>

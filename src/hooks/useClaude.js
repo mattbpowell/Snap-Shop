@@ -588,7 +588,10 @@ export function useClaude() {
       .filter(s => s.name.toLowerCase() !== originalLower)
   }, [callOllamaChatStream])
 
-  const parseList = useCallback(async ({ file, text }) => {
+  // onProgress({ items, typing }) receives live streaming updates from the
+  // on-device model (image + typed-text paths) so the UI can show items
+  // landing as they're generated. Optional; other paths never call it.
+  const parseList = useCallback(async ({ file, text, onProgress }) => {
     setLoading(true)
     setStatus('')
     setError(null)
@@ -597,7 +600,7 @@ export function useClaude() {
       let blurWarning = null
 
       if (file) {
-        setStatus('Preparing photo…')
+        setStatus('Developing your snap…')
 
         // Always try the canvas resize / WebP preprocessing first — it keeps
         // the base64 we ship across Capacitor's bridge to ~50–200KB instead
@@ -636,8 +639,8 @@ export function useClaude() {
           // items. This is the multimodal win from WWDC 2026.
           if (aiCheck.ok && aiCheck.supportsImage) {
             try {
-              setStatus('Reading photo…')
-              const parsed = await parseImageOnDevice(base64)
+              setStatus('Reading your snap…')
+              const parsed = await parseImageOnDevice(base64, onProgress)
               if (parsed.length > 0) {
                 const items = parsed.map(p => {
                   const name = normalizeItemName(p.name)
@@ -672,7 +675,7 @@ export function useClaude() {
 
           // iOS 26 path (or image parse fell through): Vision OCR → noise
           // filter → Foundation Models cleanup → deterministic categorize.
-          setStatus('Reading text…')
+          setStatus('Finding the handwriting…')
           const ocrLines = await recognizeTextOnDevice(base64)
           const filtered = filterOcrLines(ocrLines)
           if (filtered.length === 0) {
@@ -681,7 +684,7 @@ export function useClaude() {
 
           if (aiCheck.ok) {
             try {
-              setStatus('Cleaning up…')
+              setStatus('Tidying up your list…')
               const parsed = await parseOcrLines(filtered.map(l => l.text))
               // Safety net: the small on-device model sometimes collapses a
               // long list down to a handful of items. If it returned far
@@ -751,7 +754,7 @@ export function useClaude() {
           raw = await threePassOllama(base64, setStatus)
         }
       } else {
-        setStatus('Building list…')
+        setStatus('Building your list…')
         const userMsg = { role: 'user', content: `Raw list:\n${text.trim()}` }
 
         // ── Native iOS: Apple Foundation Models is the canonical text path.
@@ -777,7 +780,7 @@ export function useClaude() {
             // so direction can't reverse). We mirror the existing "nest"
             // pattern — the dish stays as a header item (empty parents) and
             // each ingredient gets a "for <Dish>" note.
-            const parsed = await parseFreeFormText(text.trim())
+            const parsed = await parseFreeFormText(text.trim(), onProgress)
             if (parsed.length === 0) {
               throw new Error('Apple Intelligence returned no items — try rephrasing')
             }

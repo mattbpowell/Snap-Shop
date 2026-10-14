@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDraggable } from '@dnd-kit/core'
-import { CheckIcon, FlagIcon, GripIcon, SparkleIcon, XIcon } from './icons.jsx'
+import { CheckIcon, FlagIcon, GripIcon, SparkleFilledIcon, XIcon } from './icons.jsx'
 import { SuggestionsPanel } from './SuggestionsPanel.jsx'
 
 export function ItemRow({
@@ -46,11 +46,11 @@ export function ItemRow({
     // which to call at runtime; the button is always shown.
     const canSuggest = typeof onSuggest === 'function' && !isEditing
     return (
-      <div className="border-b border-neutral-100 last:border-b-0">
+      <div className="border-b border-ink-950/[0.05] last:border-b-0">
         <div
           ref={setNodeRef}
           className={
-            'group flex items-center gap-2 px-4 py-3 transition-opacity ' +
+            'group flex items-center gap-2 pl-3 pr-2.5 py-3 transition-opacity ' +
             (isDragging ? 'opacity-40' : 'opacity-100')
           }
         >
@@ -58,7 +58,7 @@ export function ItemRow({
           <button
             type="button"
             aria-label="Drag to recategorize"
-            className="flex-none w-6 h-6 flex items-center justify-center text-neutral-300 hover:text-neutral-500 cursor-grab active:cursor-grabbing touch-none"
+            className="flex-none w-6 h-6 flex items-center justify-center text-ink-200 active:text-ink-500 cursor-grab active:cursor-grabbing touch-none"
             {...listeners}
             {...attributes}
           >
@@ -80,15 +80,15 @@ export function ItemRow({
               />
             ) : (
               <button type="button" onClick={() => setIsEditing(true)} className="text-left w-full">
-                <div className="text-[15px] text-neutral-900 truncate flex items-center gap-1.5">
+                <div className="text-[15px] font-medium text-ink-950 truncate flex items-center gap-1.5">
                   {item.flagged && <FlagIcon size={13} className="text-amber-600 flex-none" />}
                   <span className="truncate">{item.name}</span>
                   {item.quantity && (
-                    <span className="ml-1 text-sm text-neutral-400 font-normal">{item.quantity}</span>
+                    <span className="ml-1 text-sm text-ink-400 font-normal">{item.quantity}</span>
                   )}
                 </div>
                 {item.note && (
-                  <div className="mt-0.5 text-xs text-neutral-500 truncate">{item.note}</div>
+                  <div className="mt-0.5 text-xs text-ink-400 truncate">{item.note}</div>
                 )}
               </button>
             )}
@@ -102,13 +102,13 @@ export function ItemRow({
               aria-expanded={showSuggest}
               title="Suggest more specific items"
               className={
-                'flex-none h-8 px-2 inline-flex items-center gap-1 rounded-full text-xs font-medium transition ' +
+                'flex-none h-8 px-2.5 inline-flex items-center gap-1 rounded-full text-xs font-semibold transition active:scale-90 ' +
                 (showSuggest
-                  ? 'bg-brand-50 text-brand-700 border border-brand-200'
-                  : 'text-neutral-400 hover:text-brand-700 hover:bg-brand-50/60 border border-transparent')
+                  ? 'bg-ai animate-shimmer text-white shadow-glow'
+                  : 'text-ai-violet bg-ai-violet/[0.08]')
               }
             >
-              <SparkleIcon size={13} />
+              <SparkleFilledIcon size={13} />
               <span className="hidden sm:inline">Specify</span>
             </button>
           )}
@@ -117,7 +117,7 @@ export function ItemRow({
             type="button"
             onClick={onDelete}
             aria-label={`Delete ${item.name}`}
-            className="flex-none w-8 h-8 flex items-center justify-center rounded-full text-neutral-400 hover:text-red-500 hover:bg-red-50 transition"
+            className="flex-none w-8 h-8 flex items-center justify-center rounded-full text-ink-300 active:text-red-500 active:bg-red-50 transition"
           >
             <XIcon size={16} />
           </button>
@@ -144,16 +144,17 @@ export function ItemRow({
       onClick={onToggle}
       aria-pressed={item.checked}
       className={
-        'w-full flex items-center gap-3 px-4 min-h-[60px] border-b border-neutral-100 last:border-b-0 text-left transition-colors ' +
-        (item.checked ? 'bg-neutral-50/60' : 'bg-white active:bg-neutral-50')
+        'w-full flex items-center gap-3.5 px-4 min-h-[62px] border-b border-ink-950/[0.05] last:border-b-0 text-left transition-colors ' +
+        (item.checked ? 'bg-paper/60' : 'bg-white active:bg-ink-50')
       }
     >
       <span
+        key={item.checked ? 'on' : 'off'}
         className={
-          'flex-none w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ' +
+          'flex-none w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-150 ' +
           (item.checked
-            ? 'bg-brand-600 text-white scale-100'
-            : 'bg-white border-[1.5px] border-neutral-300 text-transparent')
+            ? 'bg-brand-500 text-white animate-check-pop shadow-[0_4px_12px_-2px_rgba(20,176,98,0.6)]'
+            : 'bg-white border-2 border-ink-200 text-transparent')
         }
       >
         <CheckIcon size={15} strokeWidth={2.5} />
@@ -163,17 +164,17 @@ export function ItemRow({
           {item.flagged && !item.checked && (
             <FlagIcon size={13} className="text-amber-600 flex-none" />
           )}
-          <span className={'block text-[15px] truncate ' + (item.checked ? 'line-through text-neutral-400' : 'text-neutral-900')}>
+          <span className={'block text-[15px] font-medium truncate transition-colors ' + (item.checked ? 'line-through decoration-2 decoration-ink-300 text-ink-300' : 'text-ink-950')}>
             {item.name}
           </span>
           {item.quantity && (
-            <span className={'text-sm font-normal ' + (item.checked ? 'text-neutral-300 line-through' : 'text-neutral-400')}>
+            <span className={'text-sm font-normal ' + (item.checked ? 'text-ink-200 line-through' : 'text-ink-400')}>
               {item.quantity}
             </span>
           )}
         </span>
         {item.note && (
-          <span className={'block mt-0.5 text-xs truncate ' + (item.checked ? 'text-neutral-300' : 'text-neutral-500')}>
+          <span className={'block mt-0.5 text-xs truncate ' + (item.checked ? 'text-ink-200' : 'text-ink-400')}>
             {item.note}
           </span>
         )}

@@ -10,8 +10,8 @@ body,
 
 body {
   margin: 0;
-  background-color: #fafafa;
-  color: #0a0a0a;
+  background-color: #F6F4EF;
+  color: #0A0B0F;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -25,21 +25,109 @@ button {
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 font-medium transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+    @apply inline-flex items-center justify-center gap-2 font-semibold transition duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
   }
+  /* Primary = ink. Green is reserved for success/checks, the AI spectrum
+     for things the model does. */
   .btn-primary {
-    @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-soft;
+    @apply btn bg-ink-950 text-white shadow-lift hover:bg-ink-800;
   }
   .btn-secondary {
-    @apply btn bg-white text-neutral-800 border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50;
+    @apply btn bg-white text-ink-900 border border-ink-200/80 shadow-soft hover:border-ink-300;
   }
   .btn-ghost {
-    @apply btn text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100;
+    @apply btn text-ink-500 hover:text-ink-900 hover:bg-ink-100;
   }
   .card {
-    @apply bg-white rounded-2xl border border-neutral-200/70 shadow-soft;
+    @apply bg-white rounded-3xl border border-ink-950/[0.06] shadow-soft;
   }
   .input-base {
-    @apply w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-base placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition;
+    @apply w-full rounded-2xl border border-ink-200 bg-white px-3.5 py-2.5 text-base text-ink-950 placeholder:text-ink-300 focus:outline-none focus:border-ink-950 focus:ring-4 focus:ring-ink-950/[0.06] transition;
+  }
+  .glass {
+    @apply bg-white/70 border border-white/70;
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    backdrop-filter: saturate(180%) blur(22px);
+  }
+  .glass-dark {
+    @apply bg-white/[0.07] border border-white/10;
+    -webkit-backdrop-filter: saturate(160%) blur(18px);
+    backdrop-filter: saturate(160%) blur(18px);
+  }
+  .display {
+    @apply font-display tracking-tight;
+  }
+}
+
+@layer utilities {
+  /* Apple-Intelligence-style spectrum. */
+  .bg-ai {
+    background-image: linear-gradient(110deg, #8B5CF6, #EC4899, #FB923C, #22D3EE, #8B5CF6);
+    background-size: 300% 100%;
+  }
+  .bg-ai-conic {
+    background-image: conic-gradient(from 0deg, #8B5CF6, #EC4899, #FB923C, #FACC15, #22D3EE, #8B5CF6);
+  }
+  .text-ai {
+    background-image: linear-gradient(110deg, #A78BFA, #F472B6, #FDBA74, #67E8F9, #A78BFA);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Light sweeping across text — "the model is thinking". */
+  .text-shimmer {
+    background-image: linear-gradient(100deg, rgba(255,255,255,0.45) 20%, #ffffff 45%, #ffffff 55%, rgba(255,255,255,0.45) 80%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Camera viewfinder corner brackets. */
+.viewfinder::before,
+.viewfinder::after,
+.viewfinder > .vf-b::before,
+.viewfinder > .vf-b::after {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-color: #0A0B0F;
+  border-style: solid;
+  pointer-events: none;
+}
+.viewfinder::before { top: 12px; left: 12px; border-width: 3px 0 0 3px; border-top-left-radius: 12px; }
+.viewfinder::after { top: 12px; right: 12px; border-width: 3px 3px 0 0; border-top-right-radius: 12px; }
+.viewfinder > .vf-b::before { bottom: 12px; left: 12px; border-width: 0 0 3px 3px; border-bottom-left-radius: 12px; }
+.viewfinder > .vf-b::after { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; border-bottom-right-radius: 12px; }
+
+/* Ruled notepad lines for the type-it-out box. */
+.ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgba(10, 11, 15, 0.06) 31px,
+    rgba(10, 11, 15, 0.06) 32px
+  );
+  background-position: 0 10px;
+  line-height: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

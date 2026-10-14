@@ -31,13 +31,13 @@ export function IOSInstallBanner({ onDismiss }) {
           (visible ? 'translate-y-0' : 'translate-y-full')
         }
       >
-        <div className="w-10 h-1 bg-neutral-200 rounded-full mx-auto mb-5" aria-hidden="true" />
+        <div className="w-10 h-1 bg-ink-200 rounded-full mx-auto mb-5" aria-hidden="true" />
 
         <button
           type="button"
           onClick={() => onDismiss(false)}
           aria-label="Close"
-          className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition"
+          className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-ink-400 hover:text-ink-700 hover:bg-ink-100 transition"
         >
           <XIcon size={16} />
         </button>
@@ -47,10 +47,10 @@ export function IOSInstallBanner({ onDismiss }) {
             <LogoMark size={26} strokeWidth={1.8} />
           </span>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-neutral-900 leading-tight tracking-tight">
+            <h2 className="text-base font-semibold text-ink-900 leading-tight tracking-tight">
               Add Snap & Shop to your Home Screen
             </h2>
-            <p className="text-sm text-neutral-500 mt-0.5">
+            <p className="text-sm text-ink-500 mt-0.5">
               Shop faster — works offline, no browser chrome.
             </p>
           </div>
@@ -78,7 +78,7 @@ export function IOSInstallBanner({ onDismiss }) {
         <button
           type="button"
           onClick={() => onDismiss(false)}
-          className="w-full min-h-[44px] text-neutral-500 text-sm hover:text-neutral-800 transition"
+          className="w-full min-h-[44px] text-ink-500 text-sm hover:text-ink-800 transition"
         >
           Not now
         </button>
@@ -93,7 +93,7 @@ function Step({ n, children }) {
       <span className="flex-none w-7 h-7 rounded-full bg-brand-50 text-brand-700 text-sm font-semibold flex items-center justify-center">
         {n}
       </span>
-      <span className="text-sm text-neutral-700">{children}</span>
+      <span className="text-sm text-ink-700">{children}</span>
     </li>
   )
 }

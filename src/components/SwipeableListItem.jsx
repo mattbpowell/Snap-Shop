@@ -122,7 +122,7 @@ export function SwipeableListItem({ item, onToggle }) {
   return (
     <div
       ref={rowRef}
-      className="relative overflow-hidden border-b border-neutral-100 last:border-b-0"
+      className="relative overflow-hidden border-b border-ink-950/[0.05] last:border-b-0"
       role="listitem"
     >
       <div
@@ -166,20 +166,21 @@ export function SwipeableListItem({ item, onToggle }) {
         aria-pressed={item.checked}
         className={
           'relative w-full flex items-center gap-3 px-4 min-h-[60px] text-left ' +
-          (item.checked ? 'bg-neutral-50/60' : 'bg-white active:bg-neutral-50') +
+          (item.checked ? 'bg-paper/60' : 'bg-white active:bg-ink-50') +
           ' select-none'
         }
         style={rowStyle}
       >
         <span
+          key={item.checked ? 'on' : 'off'}
           className={
-            'flex-none w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ' +
+            'flex-none w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-150 ' +
             (item.checked
-              ? 'bg-brand-600 text-white'
-              : 'bg-white border-[1.5px] border-neutral-300 text-transparent')
+              ? 'bg-brand-500 text-white animate-check-pop shadow-[0_4px_12px_-2px_rgba(20,176,98,0.6)]'
+              : 'bg-white border-2 border-ink-200 text-transparent')
           }
         >
-          <CheckIcon size={15} strokeWidth={2.5} />
+          <CheckIcon size={15} strokeWidth={2.75} />
         </span>
         <span className="flex-1 min-w-0">
           <span className="flex items-center gap-1.5">
@@ -188,8 +189,8 @@ export function SwipeableListItem({ item, onToggle }) {
             )}
             <span
               className={
-                'block text-[15px] truncate ' +
-                (item.checked ? 'line-through text-neutral-400' : 'text-neutral-900')
+                'block text-[15px] font-medium truncate transition-colors ' +
+                (item.checked ? 'line-through decoration-2 decoration-ink-300 text-ink-300' : 'text-ink-950')
               }
             >
               {item.name}
@@ -198,7 +199,7 @@ export function SwipeableListItem({ item, onToggle }) {
               <span
                 className={
                   'text-sm font-normal ' +
-                  (item.checked ? 'text-neutral-300 line-through' : 'text-neutral-400')
+                  (item.checked ? 'text-ink-300 line-through' : 'text-ink-400')
                 }
               >
                 {item.quantity}
@@ -209,7 +210,7 @@ export function SwipeableListItem({ item, onToggle }) {
             <span
               className={
                 'block mt-0.5 text-xs truncate ' +
-                (item.checked ? 'text-neutral-300' : 'text-neutral-500')
+                (item.checked ? 'text-ink-300' : 'text-ink-500')
               }
             >
               {item.note}

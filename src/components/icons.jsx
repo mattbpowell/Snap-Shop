@@ -120,10 +120,49 @@ export const PrintIcon = make(
   </>
 )
 
+// Camera whose lens is a checkmark — "snap" + "shop".
 export const LogoMark = make(
   <>
-    <path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
-    <path d="M8 10h8M8 14h6" />
-    <path d="m15 18 1.5 1.5L20 16" strokeWidth="2.2" />
+    <path d="M8.5 5.5 9.8 3.8A1.5 1.5 0 0 1 11 3.2h2a1.5 1.5 0 0 1 1.2.6l1.3 1.7H19a2.5 2.5 0 0 1 2.5 2.5v9.5A2.5 2.5 0 0 1 19 20H5a2.5 2.5 0 0 1-2.5-2.5V8A2.5 2.5 0 0 1 5 5.5z" />
+    <path d="m9 12.6 2.1 2.1 4-4.2" strokeWidth="2.2" />
   </>
 )
+
+// Camera aperture — for the Snap action.
+export const ApertureIcon = make(
+  <>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94" />
+  </>
+)
+
+export const CartIcon = make(
+  <>
+    <circle cx="9" cy="20" r="1.4" />
+    <circle cx="18" cy="20" r="1.4" />
+    <path d="M2.5 3h2.6l2.4 11.2a1.8 1.8 0 0 0 1.8 1.4h8.4a1.8 1.8 0 0 0 1.8-1.4L21 7H6" />
+  </>
+)
+
+export const UploadIcon = make(
+  <>
+    <rect x="3" y="3" width="18" height="18" rx="4" />
+    <path d="M12 16V8M8.5 11.5 12 8l3.5 3.5" />
+  </>
+)
+
+export const TrashIcon = make(
+  <>
+    <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" />
+  </>
+)
+
+// Filled four-point sparkle — the "AI did this" mark.
+export function SparkleFilledIcon({ size = 16, className = '', ...rest }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" className={className} aria-hidden="true" focusable="false" {...rest}>
+      <path d="M12 1.5c.5 5.4 5.1 10 10.5 10.5-5.4.5-10 5.1-10.5 10.5-.5-5.4-5.1-10-10.5-10.5C6.9 11.5 11.5 6.9 12 1.5z" />
+      <path d="M19.5 1.5c.2 1.6 1.4 2.8 3 3-1.6.2-2.8 1.4-3 3-.2-1.6-1.4-2.8-3-3 1.6-.2 2.8-1.4 3-3z" opacity=".7" />
+    </svg>
+  )
+}

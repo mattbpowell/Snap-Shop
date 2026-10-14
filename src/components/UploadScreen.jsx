@@ -4,15 +4,20 @@ import { usePWAInstallPrompt } from '../hooks/usePWAInstallPrompt.js'
 import { isNative, takePhotoNative } from '../lib/platform.js'
 import { IOSInstallBanner } from './IOSInstallBanner.jsx'
 import { BlurRetakeSheet } from './BlurRetakeSheet.jsx'
+import { SnapProcessing } from './SnapProcessing.jsx'
+import { DOCK_CLEARANCE } from './BottomNav.jsx'
 import {
-  CameraIcon,
-  ImageIcon,
-  ScanTextIcon,
+  ApertureIcon,
+  UploadIcon,
   ChevronRightIcon,
   ClockIcon,
   LogoMark,
+  SparkleFilledIcon,
   XIcon
 } from './icons.jsx'
+
+// How long the "Found N items ✓" moment holds before the list appears.
+const DONE_HOLD_MS = 1100
 
 export function UploadScreen({ onListReady, existingList, onResume, history, scanTrigger = 0 }) {
   const {
@@ -34,6 +39,11 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
   const [showBlurSheet, setShowBlurSheet] = useState(false)
   const [pendingItems, setPendingItems] = useState(null)
   const [pingState, setPingState] = useState({ status: 'idle', result: null })
+  // Processing scene state: live streamed items + the "done" beat.
+  const [progress, setProgress] = useState({ items: [], typing: '' })
+  const [doneCount, setDoneCount] = useState(null)
+  // Bumped on each new photo — re-keys the camera-flash overlay.
+  const [flashKey, setFlashKey] = useState(0)
 
   const runPing = async () => {
     setPingState({ status: 'pending', result: null })
@@ -48,10 +58,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     }
   }
 
-  // Auto-ping once on mount when Ollama is the active provider so the user
-  // sees the connection state immediately. Skip on native — Ollama runs on
-  // the dev mac and isn't reachable from the simulator/device, and the
-  // banner is hidden in native mode anyway.
+  // Auto-ping once on mount when Ollama is the active provider (web dev only).
   useEffect(() => {
     if (provider !== 'ollama' || isNative()) return
     runPing()
@@ -65,31 +72,30 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     setFile(f)
     if (preview) URL.revokeObjectURL(preview)
     setPreview(URL.createObjectURL(f))
+    setFlashKey(k => k + 1)
     clearError()
     setBlurWarning(null)
   }
 
-  // Native iOS / Android: use Capacitor Camera (stable, native sheet). On
-  // web/PWA the file input is the right path. Errors (user cancel, perms
-  // denied) just no-op the picker.
+  // Native: Capacitor Camera sheet. Web/PWA: file input. Cancel is a no-op.
   const openNativePicker = async (source) => {
     try {
       const f = await takePhotoNative(source)
       if (f) handleFile(f)
     } catch (e) {
-      // 'User cancelled photos app' / etc. — nothing to do.
       if (e?.message && !/cancel/i.test(e.message)) {
         console.log('[UploadScreen] takePhotoNative error:', e.message)
       }
     }
   }
 
-  // Tapping Scan in the bottom nav increments scanTrigger; open the camera
-  // (or file picker on web) immediately. Skip the initial mount (trigger=0).
+  const snap = () => (isNative() ? openNativePicker('camera') : cameraRef.current?.click())
+  const uploadSnap = () => (isNative() ? openNativePicker('photos') : uploadRef.current?.click())
+
+  // Tapping Snap in the bottom nav bumps scanTrigger → open the camera.
   useEffect(() => {
     if (scanTrigger === 0) return
-    if (isNative()) openNativePicker('camera')
-    else cameraRef.current?.click()
+    snap()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanTrigger])
 
@@ -104,19 +110,25 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     setBlurWarning(null)
     setShowBlurSheet(false)
     setPendingItems(null)
+    setProgress({ items: [], typing: '' })
+    setDoneCount(null)
     try {
-      const result = await parseList({ file, text })
+      const result = await parseList({ file, text, onProgress: setProgress })
+      // Hold on the success beat so the user sees what the AI found.
+      setDoneCount(result.items.length)
+      await new Promise(r => setTimeout(r, DONE_HOLD_MS))
+      setDoneCount(null)
       if (result.blurWarning) {
-        // Hold the parsed items, ask the user whether to retake or proceed.
         setBlurWarning(result.blurWarning)
         setPendingItems(result.items)
         setShowBlurSheet(true)
         return
       }
       onListReady(result.items)
-      // First scan succeeded — prompt the user to install the PWA at the "aha" moment.
       pwa.triggerAfterSuccessfulScan()
-    } catch {}
+    } catch {
+      setDoneCount(null)
+    }
   }
 
   const proceedWithPending = () => {
@@ -134,307 +146,269 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     setPendingItems(null)
     setBlurWarning(null)
     clearFile()
-    if (isNative()) openNativePicker('camera')
-    else cameraRef.current?.click()
+    snap()
   }
 
-  const canSubmit = (file || text.trim()) && !loading
+  const processing = loading || doneCount !== null
+  const canSubmit = (file || text.trim()) && !processing
 
   return (
     <div
       className="max-w-xl mx-auto px-5"
       style={{
-        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 2rem)',
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1.25rem)',
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 13rem)',
       }}
     >
-      <header className="mb-8 flex items-center gap-3">
-        <span className="inline-flex w-10 h-10 rounded-xl bg-brand-600 text-white items-center justify-center shadow-soft">
-          <LogoMark size={22} strokeWidth={1.8} />
+      {/* Brand bar */}
+      <header className="flex items-center gap-2.5 animate-fade-up">
+        <span className="inline-flex w-9 h-9 rounded-xl bg-ink-950 text-white items-center justify-center shadow-lift">
+          <LogoMark size={20} strokeWidth={1.9} />
         </span>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-neutral-900">
-            Snap & Shop
-          </h1>
-          <p className="text-xs text-neutral-500">
-            From scribbled list to smart checklist.
-          </p>
-        </div>
+        <span className="display text-[17px] font-bold text-ink-950">Snap &amp; Shop</span>
       </header>
+
+      {/* Hero */}
+      <section className="mt-7 mb-6 animate-fade-up" style={{ animationDelay: '60ms' }}>
+        <h1 className="display text-[40px] leading-[1.02] font-extrabold text-ink-950">
+          Snap your list.
+          <br />
+          <span className="text-ai animate-shimmer">We’ll do the rest.</span>
+        </h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-ink-500 max-w-[34ch]">
+          Whiteboard, napkin, or screenshot — Apple Intelligence turns it into a
+          sorted, tappable checklist. Right on your phone.
+        </p>
+      </section>
 
       {existingList && existingList.items.length > 0 && (
         <button
           type="button"
           onClick={onResume}
-          className="group w-full mb-6 flex items-center gap-3 p-4 rounded-2xl bg-brand-50 border border-brand-100 text-left hover:border-brand-200 transition animate-fade-up"
+          className="group w-full mb-5 flex items-center gap-3 p-3.5 rounded-3xl bg-white border border-ink-950/[0.06] shadow-soft text-left active:scale-[0.99] transition animate-fade-up"
         >
-          <span className="flex-none w-10 h-10 rounded-full bg-white border border-brand-100 flex items-center justify-center text-brand-700">
-            <ClockIcon size={18} />
+          <span className="flex-none w-11 h-11 rounded-2xl bg-brand-50 flex items-center justify-center text-brand-700">
+            <ClockIcon size={20} />
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-medium text-neutral-900">
-              Resume your list
-            </span>
-            <span className="block text-xs text-neutral-500">
-              {existingList.items.length} items ·{' '}
-              {existingList.items.filter(i => i.checked).length} checked
+            <span className="block text-[15px] font-semibold text-ink-950">Pick up where you left off</span>
+            <span className="block text-xs text-ink-400">
+              {existingList.items.length} items · {existingList.items.filter(i => i.checked).length} checked
             </span>
           </span>
-          <ChevronRightIcon className="text-brand-700 transition group-hover:translate-x-0.5" size={18} />
+          <ChevronRightIcon className="text-ink-400 transition group-hover:translate-x-0.5" size={18} />
         </button>
       )}
 
-      {provider === 'ollama' && !isNative() && (() => {
-        const r = pingState.result
-        const pending = pingState.status === 'pending'
-        const ok = !pending && r?.ok
-        const failed = !pending && r && !r.ok
-        const modelMissing = ok && r.modelMissing
+      <DevProviderBanner
+        provider={provider}
+        pingState={pingState}
+        runPing={runPing}
+        ollamaModel={ollamaModel}
+        ollamaUrl={ollamaUrl}
+      />
 
-        const dotClass = pending
-          ? 'bg-neutral-300 animate-pulse'
-          : ok && !modelMissing
-            ? 'bg-green-500'
-            : ok && modelMissing
-              ? 'bg-amber-500'
-              : failed
-                ? 'bg-red-500'
-                : 'bg-neutral-300'
-
-        return (
-          <div
-            className={
-              'mb-6 rounded-xl border text-sm transition-colors ' +
-              (failed
-                ? 'bg-red-50 border-red-200 text-red-900'
-                : modelMissing
-                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                  : 'bg-neutral-50 border-neutral-200 text-neutral-700')
-            }
-          >
-            <div className="p-3 flex items-center gap-2">
-              <span className={'w-2 h-2 rounded-full flex-none ' + dotClass} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium">Local model</span>
-                  <span className="font-mono text-xs text-neutral-500 truncate">{ollamaModel}</span>
-                  {ok && !modelMissing && r.latencyMs != null && (
-                    <span className="text-xs text-neutral-400 tabular-nums">{r.latencyMs}ms</span>
-                  )}
-                </div>
-                <div className="text-xs text-neutral-500 truncate">{ollamaUrl}</div>
-              </div>
-              <button
-                type="button"
-                onClick={runPing}
-                disabled={pending}
-                className="text-xs font-medium px-2 py-1 rounded-md bg-white border border-neutral-200 hover:border-neutral-300 disabled:opacity-50 transition"
-              >
-                {pending ? 'Testing…' : 'Test'}
-              </button>
-            </div>
-            {failed && (
-              <div className="px-3 pb-3 -mt-1 text-xs leading-relaxed">
-                <div className="font-medium mb-0.5">{r.message}</div>
-                {r.suggestion && <div className="opacity-90">{r.suggestion}</div>}
-                {r.error && (
-                  <details className="mt-1 opacity-80">
-                    <summary className="cursor-pointer select-none">Technical detail</summary>
-                    <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[10px]">{r.error}</pre>
-                  </details>
-                )}
-              </div>
-            )}
-            {modelMissing && (
-              <div className="px-3 pb-3 -mt-1 text-xs leading-relaxed">
-                Connected, but <span className="font-mono">{ollamaModel}</span> isn't installed.
-                Pull it: <span className="font-mono">ollama pull {ollamaModel}</span>
-                {r.models?.length > 0 && (
-                  <div className="mt-1 opacity-80">
-                    Installed: {r.models.slice(0, 4).join(', ')}{r.models.length > 4 ? '…' : ''}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )
-      })()}
-
-      {provider === 'anthropic' && !isNative() && (
-        <div className="mb-6 p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-neutral-600 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-brand-500 flex-none" />
-          <span className="flex-1">
-            Cloud model · <span className="font-mono text-xs">claude-sonnet-4-5</span>
-          </span>
-          <span className="text-xs text-neutral-400">
-            Unset <span className="font-mono">VITE_ANTHROPIC_API_KEY</span> to use Ollama
-          </span>
-        </div>
-      )}
-
-
-      <div className="card p-6">
+      {/* Viewfinder */}
+      <div className="viewfinder relative card p-5 pt-6 animate-fade-up" style={{ animationDelay: '120ms' }}>
+        <span className="vf-b" aria-hidden />
         {preview ? (
-          <div className="space-y-3">
-            <div className="relative rounded-xl overflow-hidden bg-neutral-100">
-              <img
-                src={preview}
-                alt=""
-                className="w-full max-h-72 object-contain"
-              />
+          <div className="flex flex-col items-center py-2">
+            <div className="relative animate-polaroid-in">
+              <div className="bg-white p-2 pb-8 rounded-[6px] shadow-polaroid border border-ink-950/5">
+                <img src={preview} alt="Your snap" className="block w-[min(60vw,240px)] aspect-[4/5] object-cover rounded-[3px]" />
+                <div className="absolute bottom-1.5 left-0 right-0 text-center font-hand text-[13px] text-ink-500">
+                  my list
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={clearFile}
-                aria-label="Remove image"
-                className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 backdrop-blur"
+                aria-label="Remove snap"
+                className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-ink-950 text-white flex items-center justify-center shadow-lift active:scale-90 transition"
               >
-                <XIcon size={16} />
+                <XIcon size={16} strokeWidth={2.2} />
               </button>
             </div>
-            <p className="text-xs text-neutral-500 truncate">{file?.name}</p>
+            <button type="button" onClick={snap} className="mt-4 text-sm font-semibold text-ink-500 active:text-ink-950">
+              Retake
+            </button>
           </div>
         ) : (
           <>
-            <div className="flex flex-col items-center text-center mb-5">
-              <span className="inline-flex w-14 h-14 rounded-2xl bg-brand-50 text-brand-700 items-center justify-center mb-3">
-                <ScanTextIcon size={28} strokeWidth={1.5} />
+            <div className="flex flex-col items-center text-center pt-3 pb-5">
+              {/* Focus reticle */}
+              <span className="relative w-16 h-16 flex items-center justify-center mb-3" aria-hidden>
+                <span className="absolute inset-0 rounded-2xl border-2 border-dashed border-ink-200 animate-focus-pulse" />
+                <span className="w-2.5 h-2.5 rounded-full bg-brand-500 shadow-[0_0_0_6px_rgba(20,176,98,0.15)]" />
               </span>
-              <h2 className="text-base font-medium text-neutral-900">
-                Upload your list
-              </h2>
-              <p className="mt-1 text-sm text-neutral-500">
-                Photo of a note, whiteboard, or screenshot
-              </p>
+              <h2 className="display text-lg font-bold text-ink-950">Point. Snap. Shop.</h2>
+              <p className="mt-0.5 text-sm text-ink-400">Handwriting, meal plans, screenshots</p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => isNative() ? openNativePicker('camera') : cameraRef.current?.click()}
-                className="btn-secondary px-3 py-3 rounded-xl"
-              >
-                <CameraIcon size={18} />
-                <span className="text-sm">Camera</span>
+            <div className="space-y-2.5">
+              <button type="button" onClick={snap} className="btn-primary w-full py-4 rounded-2xl text-[16px]">
+                <ApertureIcon size={20} strokeWidth={1.9} />
+                Snap
               </button>
-              <button
-                type="button"
-                onClick={() => isNative() ? openNativePicker('photos') : uploadRef.current?.click()}
-                className="btn-secondary px-3 py-3 rounded-xl"
-              >
-                <ImageIcon size={18} />
-                <span className="text-sm">Screenshot</span>
+              <button type="button" onClick={uploadSnap} className="btn-secondary w-full py-3.5 rounded-2xl text-[15px]">
+                <UploadIcon size={18} />
+                Upload a snap
               </button>
             </div>
-            <input
-              ref={cameraRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={e => handleFile(e.target.files?.[0])}
-            />
-            <input
-              ref={uploadRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={e => handleFile(e.target.files?.[0])}
-            />
           </>
         )}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={e => handleFile(e.target.files?.[0])}
+        />
+        <input
+          ref={uploadRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={e => handleFile(e.target.files?.[0])}
+        />
       </div>
 
-      <div className="my-6 flex items-center gap-3 text-neutral-400">
-        <div className="flex-1 h-px bg-neutral-200" />
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em]">or type / describe</span>
-        <div className="flex-1 h-px bg-neutral-200" />
+      <div className="my-6 flex items-center gap-3 text-ink-300">
+        <div className="flex-1 h-px bg-ink-950/10" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">or type it out</span>
+        <div className="flex-1 h-px bg-ink-950/10" />
       </div>
 
-      <label htmlFor="list-input" className="block text-xs text-neutral-500 mb-1.5">
-        Type a list, or describe meals — we'll figure out the ingredients.
-      </label>
-      <textarea
-        id="list-input"
-        value={text}
-        onChange={e => setText(e.target.value)}
-        placeholder={'milk, eggs, bread, chx brst x2\n\n— or —\n\nTacos Tuesday, spaghetti Wednesday, smoothies for breakfast all week'}
-        rows={6}
-        className="input-base resize-y leading-relaxed"
-      />
+      {/* Notepad */}
+      <div className="card overflow-hidden">
+        <label htmlFor="list-input" className="flex items-center gap-1.5 px-4 pt-3.5 text-xs font-medium text-ink-400">
+          <SparkleFilledIcon size={12} className="text-ai-violet" />
+          Name a meal and we’ll pick the ingredients
+        </label>
+        <textarea
+          id="list-input"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          placeholder={'milk, eggs, bread\nTacos Tuesday, spaghetti Wednesday'}
+          rows={5}
+          className="ruled w-full resize-none bg-transparent px-4 pb-3 text-[16px] text-ink-950 placeholder:text-ink-300 focus:outline-none"
+        />
+      </div>
 
       {error && (
         <div
           role="alert"
-          className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-start justify-between gap-2"
+          className="mt-4 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-start justify-between gap-2 animate-fade-up"
         >
           <span>{error}</span>
-          <button
-            type="button"
-            onClick={clearError}
-            aria-label="Dismiss"
-            className="flex-none text-red-500 hover:text-red-700"
-          >
+          <button type="button" onClick={clearError} aria-label="Dismiss" className="flex-none text-red-500 hover:text-red-700">
             <XIcon size={16} />
           </button>
         </div>
       )}
 
-      <div
-        className="fixed left-0 right-0 p-4 bg-white/90 backdrop-blur border-t border-neutral-200/70 shadow-dock"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 88px)' }}
-      >
-        <div className="max-w-xl mx-auto">
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={submit}
-            className="btn-primary w-full py-3.5 rounded-xl text-base"
-          >
-            {loading ? (
-              <span className="inline-flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                {status || 'Reading your list…'}
-              </span>
-            ) : (
-              <>
-                Build my list
-                <ChevronRightIcon size={18} />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
       {history && history.length > 0 && (
-        <details className="mt-6 text-neutral-500">
-          <summary className="cursor-pointer text-xs uppercase tracking-wider flex items-center gap-2 select-none">
+        <details className="mt-6 text-ink-400">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider flex items-center gap-2 select-none">
             <ClockIcon size={14} />
             Recent ({history.length})
           </summary>
-          <ul className="mt-2 space-y-1 text-sm">
+          <ul className="mt-2 space-y-1.5 text-sm">
             {history.map(h => (
-              <li
-                key={h.id}
-                className="flex justify-between px-3 py-2 rounded-lg bg-white border border-neutral-100"
-              >
-                <span>{new Date(h.date).toLocaleDateString()}</span>
-                <span className="text-neutral-400">{h.count} items</span>
+              <li key={h.id} className="flex justify-between px-3.5 py-2.5 rounded-2xl bg-white border border-ink-950/[0.05]">
+                <span className="text-ink-700">{new Date(h.date).toLocaleDateString()}</span>
+                <span className="text-ink-400">{h.count} items</span>
               </li>
             ))}
           </ul>
         </details>
       )}
 
-      {showBlurSheet && (
-        <BlurRetakeSheet
-          variant="pre-api"
-          onRetake={retakePhoto}
-          onContinue={proceedWithPending}
+      {/* Build List CTA — appears once there's a snap or text, floating
+          above the dock on a paper fade. */}
+      {canSubmit && (
+        <div
+          className="fixed left-0 right-0 z-40 px-5 pt-8 pointer-events-none bg-gradient-to-t from-paper from-55% via-paper/90 to-transparent animate-fade-up"
+          style={{ bottom: 0, paddingBottom: DOCK_CLEARANCE }}
+        >
+          <div className="max-w-xl mx-auto pointer-events-auto">
+            <button
+              type="button"
+              onClick={submit}
+              className="btn w-full py-4 rounded-2xl text-[16px] text-white bg-ai animate-shimmer shadow-glow"
+            >
+              <SparkleFilledIcon size={18} />
+              Build List
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Camera flash when a snap lands */}
+      {flashKey > 0 && (
+        <div key={flashKey} aria-hidden className="fixed inset-0 z-[80] bg-white pointer-events-none animate-flash" />
+      )}
+
+      {processing && (
+        <SnapProcessing
+          preview={file ? preview : null}
+          text={file ? '' : text}
+          status={status}
+          progress={progress}
+          done={doneCount !== null}
+          finalCount={doneCount ?? 0}
         />
+      )}
+
+      {showBlurSheet && (
+        <BlurRetakeSheet variant="pre-api" onRetake={retakePhoto} onContinue={proceedWithPending} />
       )}
 
       {pwa.showIOSBanner && !showBlurSheet && (
         <IOSInstallBanner onDismiss={pwa.dismissIOSBanner} />
       )}
+    </div>
+  )
+}
+
+// Web-dev-only model status (Ollama / Anthropic). Never shown on native.
+function DevProviderBanner({ provider, pingState, runPing, ollamaModel, ollamaUrl }) {
+  if (isNative()) return null
+  if (provider === 'anthropic') {
+    return (
+      <div className="mb-5 p-3 rounded-2xl bg-white border border-ink-950/[0.06] text-sm text-ink-500 flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-brand-500 flex-none" />
+        <span className="flex-1">Cloud model · <span className="font-mono text-xs">claude-sonnet-4-5</span></span>
+      </div>
+    )
+  }
+  if (provider !== 'ollama') return null
+  const r = pingState.result
+  const pending = pingState.status === 'pending'
+  const ok = !pending && r?.ok
+  const failed = !pending && r && !r.ok
+  const modelMissing = ok && r.modelMissing
+  const dot = pending ? 'bg-ink-300 animate-pulse'
+    : ok && !modelMissing ? 'bg-brand-500'
+    : modelMissing ? 'bg-amber-500'
+    : failed ? 'bg-red-500' : 'bg-ink-300'
+  return (
+    <div className={'mb-5 rounded-2xl border text-sm ' + (failed ? 'bg-red-50 border-red-200 text-red-900' : 'bg-white border-ink-950/[0.06] text-ink-700')}>
+      <div className="p-3 flex items-center gap-2">
+        <span className={'w-2 h-2 rounded-full flex-none ' + dot} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Local model</span>
+            <span className="font-mono text-xs text-ink-400 truncate">{ollamaModel}</span>
+          </div>
+          <div className="text-xs text-ink-400 truncate">{ollamaUrl}</div>
+        </div>
+        <button type="button" onClick={runPing} disabled={pending} className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-ink-50 disabled:opacity-50">
+          {pending ? 'Testing…' : 'Test'}
+        </button>
+      </div>
+      {failed && <div className="px-3 pb-3 -mt-1 text-xs">{r.message}{r.suggestion ? ` — ${r.suggestion}` : ''}</div>}
+      {modelMissing && <div className="px-3 pb-3 -mt-1 text-xs">Pull it: <span className="font-mono">ollama pull {ollamaModel}</span></div>}
     </div>
   )
 }

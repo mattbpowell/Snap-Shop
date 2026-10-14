@@ -89,8 +89,8 @@ Set needsClarification=true when the shopper should double-check an entry: perso
  * so a photographed meal plan behaves exactly like a typed one. Throws if
  * the plugin rejects (e.g. iOS < 27).
  */
-export async function parseImageOnDevice(imageBase64) {
-  const { items } = await withTimeout(
+export async function parseImageOnDevice(imageBase64, onProgress) {
+  const { items } = await withProgress(onProgress, () => withTimeout(
     AppleLLM.parseImage({
       imageBase64,
       instructions: IMAGE_INSTRUCTIONS,
@@ -98,8 +98,34 @@ export async function parseImageOnDevice(imageBase64) {
     }),
     PARSE_TIMEOUT_MS,
     'AppleLLM.parseImage'
-  )
+  ))
   return (Array.isArray(items) ? items : []).map(normalizeItem).filter(Boolean)
+}
+
+/**
+ * Subscribe to the plugin's streaming `parseProgress` events for the
+ * duration of `run()`. Each event is { items: [{name, section?, forDishes?}],
+ * typing: string } — `items` are finished entries, `typing` is the one the
+ * model is still writing. Listener is always removed afterward.
+ */
+async function withProgress(onProgress, run) {
+  if (typeof onProgress !== 'function') return run()
+  let handle = null
+  try {
+    handle = await AppleLLM.addListener('parseProgress', (data) => {
+      try {
+        onProgress({
+          items: Array.isArray(data?.items) ? data.items : [],
+          typing: typeof data?.typing === 'string' ? data.typing : '',
+        })
+      } catch {}
+    })
+  } catch {}
+  try {
+    return await run()
+  } finally {
+    try { await handle?.remove() } catch {}
+  }
 }
 
 // Normalize one raw plugin item into our shape. `section` is already one of
@@ -163,12 +189,12 @@ Each item must be a real, concrete, shoppable product. Assign every item its cor
  * Returns [{ name, section, parents }] — `parents` lists the dish(es) an
  * ingredient belongs to (empty for literal items and dish headers).
  */
-export async function parseFreeFormText(userText) {
-  const { items } = await withTimeout(
+export async function parseFreeFormText(userText, onProgress) {
+  const { items } = await withProgress(onProgress, () => withTimeout(
     AppleLLM.parseGroceryList({ instructions: FREEFORM_INSTRUCTIONS, prompt: userText }),
     PARSE_TIMEOUT_MS,
     'AppleLLM.parseGroceryList (text)'
-  )
+  ))
   return (Array.isArray(items) ? items : []).map(normalizeItem).filter(Boolean)
 }
 

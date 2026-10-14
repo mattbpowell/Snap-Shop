@@ -13,7 +13,7 @@ import { CheckIcon, FlagIcon, XIcon } from './icons.jsx'
 export function FlaggedItemsSection({ items, onResolve, onDismiss }) {
   if (!items?.length) return null
   return (
-    <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 animate-fade-up">
+    <section className="mb-4 rounded-3xl border border-amber-200/80 bg-gradient-to-b from-amber-50 to-white p-4 shadow-soft animate-fade-up">
       <header className="mb-3 flex items-start gap-2">
         <span
           className="flex-none w-7 h-7 rounded-full bg-amber-500 text-white flex items-center justify-center mt-0.5"
@@ -22,7 +22,7 @@ export function FlaggedItemsSection({ items, onResolve, onDismiss }) {
           <FlagIcon size={14} strokeWidth={2.2} />
         </span>
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-amber-900 tracking-tight">
+          <h3 className="display text-[15px] font-bold text-amber-900">
             Double-check {items.length === 1 ? 'this item' : `these ${items.length} items`}
           </h3>
           <p className="text-xs text-amber-800/80 mt-0.5">
@@ -80,13 +80,13 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
   // Once resolved, render as a normal-looking item (no amber, no flag)
   if (resolvedName) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-neutral-200">
+      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-ink-200">
         <span className="flex-none w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center">
           <CheckIcon size={12} strokeWidth={2.6} />
         </span>
-        <span className="text-[15px] text-neutral-900">{resolvedName}</span>
+        <span className="text-[15px] text-ink-900">{resolvedName}</span>
         {item.quantity && (
-          <span className="text-sm text-neutral-400">{item.quantity}</span>
+          <span className="text-sm text-ink-400">{item.quantity}</span>
         )}
       </div>
     )
@@ -107,10 +107,10 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
           ?
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-medium text-neutral-900 truncate">
+          <span className="block text-[15px] font-medium text-ink-900 truncate">
             {item.name}
             {item.quantity && (
-              <span className="ml-1.5 text-sm text-neutral-400 font-normal">{item.quantity}</span>
+              <span className="ml-1.5 text-sm text-ink-400 font-normal">{item.quantity}</span>
             )}
           </span>
           {item.note && (
@@ -119,7 +119,7 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
             </span>
           )}
           {item.original && item.original.toLowerCase() !== item.name.toLowerCase() && (
-            <span className="block text-[11px] text-neutral-500 mt-0.5">
+            <span className="block text-[11px] text-ink-500 mt-0.5">
               As written: “{item.original}”
             </span>
           )}
@@ -144,7 +144,7 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
             aria-label="Edit flagged item"
             className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-2xl shadow-lift px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] animate-fade-up"
           >
-            <div className="w-10 h-1 bg-neutral-200 rounded-full mx-auto mb-4" aria-hidden="true" />
+            <div className="w-10 h-1 bg-ink-200 rounded-full mx-auto mb-4" aria-hidden="true" />
 
             <button
               type="button"
@@ -153,14 +153,14 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
                 setIsEditing(false)
               }}
               aria-label="Close"
-              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition"
+              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-ink-400 hover:text-ink-700 hover:bg-ink-100 transition"
             >
               <XIcon size={16} />
             </button>
 
             {item.original && (
-              <p className="text-xs text-neutral-500 mb-1">
-                As written: <span className="font-medium text-neutral-700">“{item.original}”</span>
+              <p className="text-xs text-ink-500 mb-1">
+                As written: <span className="font-medium text-ink-700">“{item.original}”</span>
               </p>
             )}
             {item.note && (
@@ -170,7 +170,7 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
               </div>
             )}
 
-            <label htmlFor="flagged-item-input" className="block text-sm font-medium text-neutral-700 mb-2">
+            <label htmlFor="flagged-item-input" className="block text-sm font-medium text-ink-700 mb-2">
               What is this item?
             </label>
             <input
@@ -183,7 +183,7 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
               placeholder="e.g., Whole Milk"
               autoCapitalize="words"
               autoCorrect="on"
-              className="w-full px-3.5 py-3 text-base rounded-xl border-[1.5px] border-neutral-200 bg-neutral-50 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:bg-white outline-none transition"
+              className="w-full px-3.5 py-3 text-base rounded-xl border-[1.5px] border-ink-200 bg-ink-50 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:bg-white outline-none transition"
             />
 
             <div className="flex items-center gap-2 mt-4">

@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { CategorySection } from './CategorySection.jsx'
 import { CATEGORIES, groupByCategory } from '../utils/categories.js'
-import { ChevronRightIcon, PlusIcon, PrintIcon } from './icons.jsx'
+import { CartIcon, PlusIcon, PrintIcon, TrashIcon } from './icons.jsx'
+import { DOCK_CLEARANCE } from './BottomNav.jsx'
 import { useClaude } from '../hooks/useClaude.js'
 import { printList } from '../utils/printList.js'
 import { FlaggedItemsSection } from './FlaggedItemsSection.jsx'
@@ -100,31 +101,34 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 13rem)',
       }}
     >
-      <header className="mb-5 flex items-end justify-between gap-3">
+      <header className="mb-6 flex items-start justify-between gap-3 animate-fade-up">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Review your list</h2>
-          <p className="mt-0.5 text-sm text-neutral-500">
-            {list.items.length} items · tap to edit, drag to recategorize
+          <h2 className="display text-[34px] leading-none font-extrabold text-ink-950">Your list</h2>
+          <p className="mt-2 text-sm text-ink-400">
+            <span className="font-semibold text-ink-700">{list.items.length} items</span>
+            {flaggedItems.length > 0 && (
+              <> · <span className="font-semibold text-amber-600">{flaggedItems.length} to check</span></>
+            )}
+            {' '}· tap to edit, hold to move
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2 pt-1">
           <button
             type="button"
             onClick={() => printList(list)}
             disabled={list.items.length === 0}
             aria-label="Print list"
-            title="Print list"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-neutral-600 hover:text-brand-700 hover:bg-brand-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+            className="w-10 h-10 rounded-full bg-white border border-ink-950/[0.06] shadow-soft flex items-center justify-center text-ink-600 active:scale-90 disabled:opacity-40 transition"
           >
-            <PrintIcon size={16} />
-            <span className="hidden sm:inline">Print</span>
+            <PrintIcon size={17} />
           </button>
           <button
             type="button"
             onClick={onDiscard}
-            className="text-sm text-neutral-500 hover:text-red-600 transition px-2 py-1"
+            aria-label="Discard list"
+            className="w-10 h-10 rounded-full bg-white border border-ink-950/[0.06] shadow-soft flex items-center justify-center text-ink-600 active:scale-90 active:text-red-600 transition"
           >
-            Discard
+            <TrashIcon size={17} />
           </button>
         </div>
       </header>
@@ -141,9 +145,10 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        {groups.map(g => (
+        {groups.map((g, gi) => (
           <CategorySection
             key={g.name}
+            index={gi}
             name={g.name}
             items={g.items}
             mode="review"
@@ -170,10 +175,10 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
 
         <DragOverlay dropAnimation={null}>
           {draggedItem ? (
-            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-white border border-brand-300 shadow-lg text-[15px] text-neutral-900 font-medium">
+            <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white ring-2 ring-ink-950 shadow-lift text-[15px] text-ink-950 font-semibold rotate-[-2deg]">
               {draggedItem.name}
               {draggedItem.quantity && (
-                <span className="text-sm text-neutral-400 font-normal">{draggedItem.quantity}</span>
+                <span className="text-sm text-ink-400 font-normal">{draggedItem.quantity}</span>
               )}
             </div>
           ) : null}
@@ -181,7 +186,7 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
       </DndContext>
 
       {missingCategories.length > 0 && (
-        <div className="mt-4 p-3 bg-white rounded-2xl border border-neutral-200/70 shadow-soft flex gap-2 items-center">
+        <div className="mt-4 p-2.5 card flex gap-2 items-center">
           <select
             value={newCategory}
             onChange={e => setNewCategory(e.target.value)}
@@ -196,7 +201,7 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
             type="button"
             onClick={addNewCategoryItem}
             disabled={!newCategory}
-            className="btn-primary px-3 py-2 rounded-lg text-sm"
+            className="btn-primary px-4 py-2.5 rounded-xl text-sm"
           >
             <PlusIcon size={14} />
             Add
@@ -205,18 +210,18 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
       )}
 
       <div
-        className="fixed left-0 right-0 p-4 bg-white/90 backdrop-blur border-t border-neutral-200/70 shadow-dock"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 88px)' }}
+        className="fixed left-0 right-0 z-40 px-5 pt-6 pointer-events-none bg-gradient-to-t from-paper from-55% via-paper/90 to-transparent"
+        style={{ bottom: 0, paddingBottom: DOCK_CLEARANCE }}
       >
-        <div className="max-w-xl mx-auto">
+        <div className="max-w-xl mx-auto pointer-events-auto">
           <button
             type="button"
             onClick={onStart}
             disabled={list.items.length === 0}
-            className="btn-primary w-full py-3.5 rounded-xl text-base"
+            className="btn-primary w-full py-4 rounded-2xl text-[16px]"
           >
-            Start shopping
-            <ChevronRightIcon size={18} />
+            <CartIcon size={19} strokeWidth={2} />
+            Shop
           </button>
         </div>
       </div>

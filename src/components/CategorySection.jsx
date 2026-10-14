@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { ItemRow } from './ItemRow.jsx'
 import { CheckIcon, ChevronDownIcon, PlusIcon } from './icons.jsx'
+import { categoryStyle } from '../utils/categoryStyle.js'
 
 export function CategorySection({
   name,
@@ -17,7 +18,9 @@ export function CategorySection({
   onReplaceItems,
   onNestItems,
   RowComponent,
+  index = 0,
 }) {
+  const st = categoryStyle(name)
   const Row = RowComponent || ItemRow
   const total = items.length
   const checked = items.filter(i => i.checked).length
@@ -63,37 +66,45 @@ export function CategorySection({
     <section
       ref={setNodeRef}
       className={
-        'mb-3 rounded-2xl overflow-hidden border shadow-soft transition-colors ' +
+        'mb-3.5 rounded-3xl overflow-hidden border shadow-soft transition-colors animate-fade-up ' +
         (highlight
-          ? 'border-brand-400 bg-brand-50/60'
-          : 'border-neutral-200/70 bg-white')
+          ? 'border-brand-400 bg-brand-50/60 ring-4 ring-brand-400/15'
+          : 'border-ink-950/[0.06] bg-white')
       }
+      style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
     >
       <header
         className={
-          'flex items-center justify-between px-4 py-2.5 transition-colors ' +
+          'flex items-center justify-between px-4 py-3 transition-colors ' +
           (pulse ? 'animate-pulse-done' : '') +
           (mode === 'store' ? ' cursor-pointer select-none' : '')
         }
         onClick={() => mode === 'store' && setCollapsed(c => !c)}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-neutral-600">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className="flex-none w-8 h-8 rounded-xl flex items-center justify-center text-[17px]"
+            style={{ background: st.tint }}
+            aria-hidden
+          >
+            {st.emoji}
+          </span>
+          <span className="display text-[15px] font-bold text-ink-950 truncate">
             {name}
           </span>
           {mode === 'store' ? (
             allDone ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded-full bg-brand-50 text-brand-700">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-brand-500 text-white">
                 <CheckIcon size={11} strokeWidth={2.5} />
                 Done
               </span>
             ) : (
-              <span className="text-[11px] font-medium text-neutral-400 tabular-nums">
+              <span className="px-2 py-0.5 rounded-full bg-ink-50 text-[11px] font-semibold text-ink-500 tabular-nums">
                 {checked}/{total}
               </span>
             )
           ) : (
-            <span className="text-[11px] font-medium text-neutral-400 tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-ink-50 text-[11px] font-semibold text-ink-500 tabular-nums">
               {total}
             </span>
           )}
@@ -101,17 +112,17 @@ export function CategorySection({
         {mode === 'store' && (
           <ChevronDownIcon
             size={16}
-            className={'text-neutral-400 transition-transform ' + (collapsed ? '-rotate-90' : '')}
+            className={'text-ink-300 transition-transform ' + (collapsed ? '-rotate-90' : '')}
           />
         )}
       </header>
 
       {!collapsed && (
-        <div className="border-t border-neutral-100">
+        <div className="border-t border-ink-950/[0.05]">
           {sorted.length === 0 && mode === 'review' && (
             <div className={
               'px-4 py-5 text-center text-sm transition-colors ' +
-              (highlight ? 'text-brand-600 font-medium' : 'text-neutral-400')
+              (highlight ? 'text-brand-600 font-semibold' : 'text-ink-300')
             }>
               {highlight ? 'Release to move here' : 'Drop item here'}
             </div>
@@ -131,7 +142,7 @@ export function CategorySection({
             />
           ))}
           {mode === 'review' && sorted.length > 0 && (
-            <div className="px-3 py-2 border-t border-neutral-100 bg-neutral-50/60">
+            <div className="px-3 py-2 border-t border-ink-950/[0.05]">
               {adding ? (
                 <input
                   ref={addInputRef}
@@ -149,7 +160,7 @@ export function CategorySection({
                 <button
                   type="button"
                   onClick={() => setAdding(true)}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 text-sm text-neutral-500 hover:text-brand-700 rounded-md transition"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 text-sm font-medium text-ink-400 active:text-ink-950 rounded-lg transition"
                 >
                   <PlusIcon size={14} />
                   Add item

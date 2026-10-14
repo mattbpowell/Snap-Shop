@@ -97,6 +97,75 @@ struct ParsedGroceryList {
     let items: [ParsedGroceryItem]
 }
 
+// MARK: - Streaming progress
+//
+// Guided generation streams PartiallyGenerated snapshots as tokens arrive.
+// We forward them to JS as `parseProgress` events so the UI can show items
+// landing live instead of a 10 s blank wait. Only items that are FINISHED
+// (i.e. a later item has started) are sent as `items`; the one still being
+// written is sent as `typing` — so names never flicker half-spelled in the
+// list, but the UI can still show a typewriter effect for the current one.
+@available(iOS 26.0, *)
+final class ParseProgressEmitter {
+    private weak var plugin: CAPPlugin?
+    private var lastCount = -1
+    private var lastTyping = ""
+    private var lastEmit = Date.distantPast
+
+    init(plugin: CAPPlugin) { self.plugin = plugin }
+
+    func update(_ partial: [ParsedGroceryItem.PartiallyGenerated]?) {
+        let all = partial ?? []
+        let completed: [[String: Any]] = all.dropLast().compactMap { item in
+            guard let name = item.name, !name.isEmpty else { return nil }
+            var d: [String: Any] = ["name": name]
+            if let section = item.section { d["section"] = section.displayName }
+            if let dishes = item.forDishes { d["forDishes"] = dishes }
+            return d
+        }
+        let typing = all.last?.name ?? ""
+        let now = Date()
+        // Always emit when a new item completes; throttle pure typing updates.
+        let countChanged = completed.count != lastCount
+        guard countChanged || (typing != lastTyping && now.timeIntervalSince(lastEmit) > 0.08) else { return }
+        lastCount = completed.count
+        lastTyping = typing
+        lastEmit = now
+        plugin?.notifyListeners("parseProgress", data: ["items": completed, "typing": typing])
+    }
+}
+
+@available(iOS 26.0, *)
+extension ParsedGroceryList {
+    /// Bridge-friendly dictionaries for Capacitor.
+    var bridged: [[String: Any]] {
+        items.map { item in
+            [
+                "name": item.name,
+                "section": item.section.displayName,
+                "forDishes": item.forDishes,
+                "needsClarification": item.needsClarification,
+            ]
+        }
+    }
+
+    /// Drain a stream, forwarding progress, and return the complete value.
+    static func collect(
+        _ stream: LanguageModelSession.ResponseStream<ParsedGroceryList>,
+        emitter: ParseProgressEmitter
+    ) async throws -> ParsedGroceryList {
+        var lastRaw: GeneratedContent?
+        for try await snapshot in stream {
+            lastRaw = snapshot.rawContent
+            emitter.update(snapshot.content.items)
+        }
+        guard let lastRaw else {
+            throw NSError(domain: "AppleLLM", code: 1, userInfo: [NSLocalizedDescriptionKey: "Model returned no content"])
+        }
+        return try ParsedGroceryList(lastRaw)
+    }
+}
+
 @available(iOS 26.0, *)
 @Generable
 struct ItemSuggestions {
@@ -351,24 +420,19 @@ public class AppleLLMPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 let options = GenerationOptions(temperature: 0.2, maximumResponseTokens: 2048)
 
+                let emitter = ParseProgressEmitter(plugin: self)
                 func run(_ session: LanguageModelSession) async throws -> [[String: Any]] {
-                    print("⚡️ [AppleLLM] entering session.respond(): availMem=\(Self.availableMemoryMB())MB")
-                    let response = try await session.respond(
+                    print("⚡️ [AppleLLM] entering session.streamResponse(): availMem=\(Self.availableMemoryMB())MB")
+                    let stream = session.streamResponse(
                         generating: ParsedGroceryList.self,
                         options: options
                     ) {
                         prompt
                         attachment
                     }
-                    print("⚡️ [AppleLLM] session.respond() returned: availMem=\(Self.availableMemoryMB())MB")
-                    return response.content.items.map { item in
-                        [
-                            "name": item.name,
-                            "section": item.section.displayName,
-                            "forDishes": item.forDishes,
-                            "needsClarification": item.needsClarification,
-                        ]
-                    }
+                    let list = try await ParsedGroceryList.collect(stream, emitter: emitter)
+                    print("⚡️ [AppleLLM] stream finished: availMem=\(Self.availableMemoryMB())MB")
+                    return list.bridged
                 }
 
                 // Heartbeat: log free memory each second while inference runs,
@@ -515,20 +579,13 @@ public class AppleLLMPlugin: CAPPlugin, CAPBridgedPlugin {
                         ? LanguageModelSession()
                         : LanguageModelSession(instructions: { instructions })
                     let options = GenerationOptions(temperature: 0.3, maximumResponseTokens: 2048)
-                    let response = try await session.respond(
+                    let stream = session.streamResponse(
                         to: prompt,
                         generating: ParsedGroceryList.self,
                         options: options
                     )
-                    let items: [[String: Any]] = response.content.items.map { item in
-                        [
-                            "name": item.name,
-                            "section": item.section.displayName,
-                            "forDishes": item.forDishes,
-                            "needsClarification": item.needsClarification,
-                        ]
-                    }
-                    call.resolve(["items": items, "engine": "onDevice"])
+                    let list = try await ParsedGroceryList.collect(stream, emitter: ParseProgressEmitter(plugin: self))
+                    call.resolve(["items": list.bridged, "engine": "onDevice"])
                 } catch {
                     call.reject("Foundation Models error: \(error.localizedDescription)")
                 }
