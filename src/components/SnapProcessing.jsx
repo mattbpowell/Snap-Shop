@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { categoryStyle } from '../utils/categoryStyle.js'
+import { toTitleCase } from '../utils/titleCase.js'
 
 /**
  * Full-screen "the AI is working" moment.
@@ -183,22 +184,24 @@ export function SnapProcessing({ preview, text, status, progress, done, finalCou
               const st = categoryStyle(item.section)
               const dishes = Array.isArray(item.forDishes) ? item.forDishes.filter(Boolean) : []
               return (
+                // The name was just shown typing in this exact spot, so it
+                // settles in place; only the dot + emoji pop to mark "done".
                 <div
                   key={`${i}-${item.name}`}
-                  className="flex items-center gap-3 px-2.5 py-2 rounded-2xl animate-pop-in"
+                  className="flex items-center gap-3 px-2.5 py-2 rounded-2xl"
                 >
                   <span
-                    className="flex-none w-2 h-2 rounded-full"
+                    className="flex-none w-2 h-2 rounded-full animate-check-pop"
                     style={{ background: st.dot, boxShadow: `0 0 10px ${st.dot}` }}
                   />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] font-medium text-white truncate">{item.name}</span>
+                    <span className="block text-[15px] font-medium text-white truncate">{toTitleCase(item.name)}</span>
                     {dishes.length > 0 && (
                       <span className="block text-[11px] text-white/45 truncate">for {dishes.join(', ')}</span>
                     )}
                   </span>
                   {item.section && (
-                    <span className="flex-none text-sm opacity-80" aria-hidden>{st.emoji}</span>
+                    <span className="flex-none text-sm opacity-80 animate-pop-in" aria-hidden>{st.emoji}</span>
                   )}
                 </div>
               )
@@ -206,7 +209,7 @@ export function SnapProcessing({ preview, text, status, progress, done, finalCou
 
             {!done && typing && (
               <div className="flex items-center gap-3 px-2.5 py-2">
-                <SparkleGlyph className="flex-none w-3.5 h-3.5 text-ai-pink animate-spin-slow" />
+                <span className="flex-none w-2 h-2 rounded-full bg-white/30 animate-pulse" />
                 <span className="text-[15px] font-medium text-white/80 truncate">
                   {typing}
                   <span className="inline-block align-middle ml-0.5 w-[2px] h-4 bg-white animate-caret" />

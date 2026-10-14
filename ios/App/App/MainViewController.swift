@@ -12,5 +12,6 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(VisionOCRPlugin())
         bridge?.registerPluginInstance(AppleLLMPlugin())
+        bridge?.registerPluginInstance(NativePrintPlugin())
     }
 }

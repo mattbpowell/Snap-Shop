@@ -1,4 +1,8 @@
+import { registerPlugin } from '@capacitor/core'
 import { CATEGORIES, groupByCategory } from './categories.js'
+import { isNative } from '../lib/platform.js'
+
+const NativePrint = registerPlugin('NativePrint')
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, ch => ({
@@ -206,6 +210,16 @@ export function printList(list, opts = {}) {
   </script>
 </body>
 </html>`
+
+  // Native app: window.open/print are no-ops in WKWebView — use the iOS
+  // print sheet (AirPrint + Save as PDF) via the NativePrint plugin.
+  if (isNative()) {
+    const nativeHtml = html.replace(/<script[\s\S]*?<\/script>/gi, '')
+    NativePrint.printHTML({ html: nativeHtml, jobName: title }).catch(e => {
+      console.log('[printList] native print failed:', e?.message || e)
+    })
+    return true
+  }
 
   const win = window.open('', '_blank', 'width=720,height=900,noopener')
   if (!win) {

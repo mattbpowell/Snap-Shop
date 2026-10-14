@@ -42,6 +42,11 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
   // Processing scene state: live streamed items + the "done" beat.
   const [progress, setProgress] = useState({ items: [], typing: '' })
   const [doneCount, setDoneCount] = useState(null)
+  // True for the WHOLE run (parse + the "Found N" hold). Owned here rather
+  // than derived from useClaude's `loading`, which flips false a tick before
+  // we set doneCount — that gap unmounted the scene for a frame (flash of the
+  // home screen, then the scene replayed its entrance).
+  const [busy, setBusy] = useState(false)
   // Bumped on each new photo — re-keys the camera-flash overlay.
   const [flashKey, setFlashKey] = useState(0)
 
@@ -112,12 +117,14 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     setPendingItems(null)
     setProgress({ items: [], typing: '' })
     setDoneCount(null)
+    setBusy(true)
     try {
       const result = await parseList({ file, text, onProgress: setProgress })
       // Hold on the success beat so the user sees what the AI found.
       setDoneCount(result.items.length)
       await new Promise(r => setTimeout(r, DONE_HOLD_MS))
       setDoneCount(null)
+      setBusy(false)
       if (result.blurWarning) {
         setBlurWarning(result.blurWarning)
         setPendingItems(result.items)
@@ -128,6 +135,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
       pwa.triggerAfterSuccessfulScan()
     } catch {
       setDoneCount(null)
+      setBusy(false)
     }
   }
 
@@ -149,7 +157,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     snap()
   }
 
-  const processing = loading || doneCount !== null
+  const processing = busy || loading
   const canSubmit = (file || text.trim()) && !processing
 
   return (

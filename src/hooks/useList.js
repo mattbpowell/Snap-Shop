@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { genId } from '../utils/parseResponse.js'
 import { normalizeCategory } from '../utils/categories.js'
+import { toTitleCase } from '../utils/titleCase.js'
+
+// Every name that enters the list goes through Title Case — scans, typed
+// lists, ✨ suggestions, manual edits, and lists restored from storage.
+const withCleanName = (item) => ({ ...item, name: toTitleCase(item.name) })
 
 const ACTIVE_KEY = 'sas.activeList.v1'
 const HISTORY_KEY = 'sas.history.v1'
@@ -11,7 +16,9 @@ function loadActive() {
     const raw = localStorage.getItem(ACTIVE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (parsed && Array.isArray(parsed.items)) return parsed
+    if (parsed && Array.isArray(parsed.items)) {
+      return { ...parsed, items: parsed.items.map(withCleanName) }
+    }
   } catch {}
   return null
 }
@@ -44,7 +51,7 @@ export function useList() {
   }, [history])
 
   const startList = useCallback((items) => {
-    const safeItems = items.map(i => ({ ...i, checked: Boolean(i.checked) }))
+    const safeItems = items.map(i => withCleanName({ ...i, checked: Boolean(i.checked) }))
     const newList = {
       id: genId(),
       createdAt: Date.now(),
@@ -59,7 +66,11 @@ export function useList() {
       if (!prev) return prev
       return {
         ...prev,
-        items: prev.items.map(it => (it.id === id ? { ...it, ...patch } : it))
+        items: prev.items.map(it => {
+          if (it.id !== id) return it
+          const next = { ...it, ...patch }
+          return typeof patch?.name === 'string' ? withCleanName(next) : next
+        })
       }
     })
   }, [])
@@ -76,7 +87,7 @@ export function useList() {
     if (!trimmed) return
     const item = {
       id: genId(),
-      name: trimmed,
+      name: toTitleCase(trimmed),
       original: typeof extras.original === 'string' ? extras.original : trimmed,
       category: normalizeCategory(category),
       quantity: extras.quantity ?? null,

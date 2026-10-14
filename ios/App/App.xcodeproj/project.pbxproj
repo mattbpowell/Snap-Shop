@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0D4558D13EC84E06E23AABDE /* VisionOCRPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0457046BC806250D58CC4C6A /* VisionOCRPlugin.swift */; };
+		186EC5BAE383FC316A975273 /* NativePrintPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9519ABBE605D5DC2F01F4DF /* NativePrintPlugin.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -35,6 +36,7 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		6D7232D0E2392C3F29F59CD6 /* SceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		A9519ABBE605D5DC2F01F4DF /* NativePrintPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativePrintPlugin.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		D4A6F605C875167153F7FBD5 /* MainViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
@@ -111,6 +113,7 @@
 			children = (
 				F3DE65D0AE3C14B0D800DD4E /* VisionOCR */,
 				38F82C01C5AA56B21A02CB24 /* AppleLLM */,
+				AFE7C8482BBE942CBD4F04CC /* NativePrint */,
 			);
 			path = Plugins;
 			sourceTree = "<group>";
@@ -122,6 +125,15 @@
 				AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */,
 			);
 			name = Pods;
+			sourceTree = "<group>";
+		};
+		AFE7C8482BBE942CBD4F04CC /* NativePrint */ = {
+			isa = PBXGroup;
+			children = (
+				A9519ABBE605D5DC2F01F4DF /* NativePrintPlugin.swift */,
+			);
+			name = NativePrint;
+			path = NativePrint;
 			sourceTree = "<group>";
 		};
 		F3DE65D0AE3C14B0D800DD4E /* VisionOCR */ = {
@@ -250,6 +262,7 @@
 				A3A894E7885DF27D61E68968 /* MainViewController.swift in Sources */,
 				7533C2EB90F6457A3D2B6443 /* AppleLLMPlugin.swift in Sources */,
 				90D13D6B6E1BD323D9CCEE7B /* SceneDelegate.swift in Sources */,
+				186EC5BAE383FC316A975273 /* NativePrintPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
