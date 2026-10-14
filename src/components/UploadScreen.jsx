@@ -5,9 +5,9 @@ import { isNative, takePhotoNative } from '../lib/platform.js'
 import { IOSInstallBanner } from './IOSInstallBanner.jsx'
 import { BlurRetakeSheet } from './BlurRetakeSheet.jsx'
 import { SnapProcessing } from './SnapProcessing.jsx'
-import { DOCK_CLEARANCE } from './BottomNav.jsx'
+import { dockCtaStyle } from './BottomNav.jsx'
+import { useDockCollapsed } from '../hooks/useDockCollapsed.js'
 import {
-  ApertureIcon,
   UploadIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -32,6 +32,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     clearError,
   } = useClaude()
   const pwa = usePWAInstallPrompt()
+  const dockCollapsed = useDockCollapsed()
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [text, setText] = useState('')
@@ -250,18 +251,14 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
                 <span className="w-2.5 h-2.5 rounded-full bg-brand-500 shadow-[0_0_0_6px_rgba(20,176,98,0.15)]" />
               </span>
               <h2 className="display text-lg font-bold text-ink-950">Point. Snap. Shop.</h2>
-              <p className="mt-0.5 text-sm text-ink-400">Handwriting, meal plans, screenshots</p>
+              <p className="mt-0.5 text-sm text-ink-400">
+                Tap the shutter to snap a list — or bring one you already have.
+              </p>
             </div>
-            <div className="space-y-2.5">
-              <button type="button" onClick={snap} className="btn-primary w-full py-4 rounded-2xl text-[16px]">
-                <ApertureIcon size={20} strokeWidth={1.9} />
-                Snap
-              </button>
-              <button type="button" onClick={uploadSnap} className="btn-secondary w-full py-3.5 rounded-2xl text-[15px]">
-                <UploadIcon size={18} />
-                Upload a snap
-              </button>
-            </div>
+            <button type="button" onClick={uploadSnap} className="btn-secondary w-full py-3.5 rounded-2xl text-[15px]">
+              <UploadIcon size={18} />
+              Upload a snap
+            </button>
           </>
         )}
         <input
@@ -336,8 +333,8 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
           above the dock on a paper fade. */}
       {canSubmit && (
         <div
-          className="fixed left-0 right-0 z-40 px-5 pt-8 pointer-events-none bg-gradient-to-t from-paper from-55% via-paper/90 to-transparent animate-fade-up"
-          style={{ bottom: 0, paddingBottom: DOCK_CLEARANCE }}
+          className="fixed left-0 right-0 z-40 pr-5 pt-8 pointer-events-none bg-gradient-to-t from-paper from-55% via-paper/90 to-transparent animate-fade-up"
+          style={dockCtaStyle(dockCollapsed)}
         >
           <div className="max-w-xl mx-auto pointer-events-auto">
             <button

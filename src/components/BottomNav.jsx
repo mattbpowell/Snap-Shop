@@ -1,70 +1,113 @@
 /**
  * Floating glass tab bar — List | Snap | Shop.
- * The center Snap is a camera shutter: one tap opens the camera.
- * Sits above the iOS home indicator; screens keep their CTA clear of it
- * via DOCK_CLEARANCE.
+ *
+ * Scrolling down tucks the bar away and the Snap shutter glides to the
+ * bottom-left corner on its own, so long lists / long typing aren't covered.
+ * Scrolling up brings the bar back and the shutter glides home. The shutter
+ * is ONE element that moves between the two spots (a morph, not a swap).
+ *
+ * Screens position their CTA with dockCtaStyle(collapsed) so it drops down
+ * beside the shutter when the bar is tucked away.
  */
+import { useEffect } from 'react'
 import { ApertureIcon, CartIcon } from './icons.jsx'
+import { useDockCollapsed, resetDock } from '../hooks/useDockCollapsed.js'
 
-// Distance from the bottom of the viewport that page CTAs should sit above.
-export const DOCK_CLEARANCE = 'calc(env(safe-area-inset-bottom, 0px) + 104px)'
+const SAFE = 'env(safe-area-inset-bottom, 0px)'
+const SHUTTER = 62
+const BAR_H = 68
+const BAR_GAP = 10
+
+// Distance from the bottom of the viewport that page CTAs sit above when
+// the full bar is showing.
+export const DOCK_CLEARANCE = `calc(${SAFE} + 104px)`
+
+/** Style for a screen's floating CTA wrapper, tracking the dock state. */
+export function dockCtaStyle(collapsed) {
+  return {
+    bottom: 0,
+    paddingBottom: collapsed ? `calc(${SAFE} + ${BAR_GAP + 3}px)` : DOCK_CLEARANCE,
+    paddingLeft: collapsed ? `${16 + SHUTTER + 12}px` : '20px',
+    transition: 'padding 450ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+  }
+}
 
 export function BottomNav({ screen, list, onNavigate }) {
   const hasList = Boolean(list?.items?.length)
+  const collapsed = useDockCollapsed()
+
+  // New screen → start expanded.
+  useEffect(() => { resetDock() }, [screen])
+
+  const snapActive = screen === 'upload'
 
   return (
-    <nav
-      className="fixed z-50 left-4 right-4 mx-auto max-w-md"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
-      aria-label="Main navigation"
-    >
-      <div className="glass shadow-dock rounded-[30px] h-[68px] grid grid-cols-3 items-center px-2">
-        <Tab
-          label="List"
-          active={screen === 'review'}
-          disabled={!hasList}
-          onClick={() => onNavigate('review')}
-          icon={<ListGlyph />}
-        />
+    <>
+      {/* The bar */}
+      <nav
+        className={
+          'fixed z-50 left-4 right-4 mx-auto max-w-md transition-all duration-[450ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ' +
+          (collapsed ? 'translate-y-[140%] opacity-0 pointer-events-none' : 'translate-y-0 opacity-100')
+        }
+        style={{ bottom: `calc(${SAFE} + ${BAR_GAP}px)` }}
+        aria-label="Main navigation"
+        aria-hidden={collapsed || undefined}
+      >
+        <div className="glass shadow-dock rounded-[30px] grid grid-cols-3 items-center px-2" style={{ height: BAR_H }}>
+          <Tab
+            label="List"
+            active={screen === 'review'}
+            disabled={!hasList}
+            onClick={() => onNavigate('review')}
+            icon={<ListGlyph />}
+          />
+          {/* Center slot: label + dot; the shutter itself floats above. */}
+          <button
+            type="button"
+            onClick={() => onNavigate('upload')}
+            tabIndex={-1}
+            aria-hidden
+            className="flex flex-col items-center justify-end h-full pb-[9px] gap-0.5 focus:outline-none"
+          >
+            <span className={'text-[11px] font-semibold ' + (snapActive ? 'text-ink-950' : 'text-ink-400')}>Snap</span>
+            <span className={'w-1 h-1 rounded-full ' + (snapActive ? 'bg-brand-500' : 'opacity-0')} />
+          </button>
+          <Tab
+            label="Shop"
+            active={screen === 'store'}
+            disabled={!hasList}
+            onClick={() => onNavigate('store')}
+            icon={<CartIcon size={24} strokeWidth={2} />}
+          />
+        </div>
+      </nav>
 
-        {/* Same skeleton as the other tabs (icon slot · label · dot) so all
-            three labels share a baseline; the shutter rises out of the
-            icon slot above the bar. */}
-        <button
-          type="button"
-          onClick={() => onNavigate('upload')}
-          aria-label="Snap a list"
-          aria-current={screen === 'upload' ? 'page' : undefined}
-          className="group flex flex-col items-center justify-center gap-0.5 h-full focus:outline-none"
+      {/* The shutter — glides between bar-center and bottom-left */}
+      <button
+        type="button"
+        onClick={() => onNavigate('upload')}
+        aria-label="Snap a list"
+        className="group fixed z-[51] rounded-full bg-white ring-[5px] ring-paper shadow-lift flex items-center justify-center transition-all duration-[450ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] active:scale-95"
+        style={{
+          width: SHUTTER,
+          height: SHUTTER,
+          left: collapsed ? '16px' : `calc(50% - ${SHUTTER / 2}px)`,
+          bottom: collapsed
+            ? `calc(${SAFE} + ${BAR_GAP}px)`
+            : `calc(${SAFE} + ${BAR_GAP + 34}px)`,
+        }}
+      >
+        <span className="absolute inset-[3px] rounded-full border-[2.5px] border-ink-950" aria-hidden />
+        <span
+          className={
+            'relative w-[46px] h-[46px] rounded-full flex items-center justify-center text-white transition-transform duration-150 group-active:scale-[0.86] ' +
+            (snapActive ? 'bg-brand-500' : 'bg-ink-950')
+          }
         >
-          <span className="relative w-6 h-6">
-            <span className="absolute left-1/2 bottom-[-2px] -translate-x-1/2 w-[62px] h-[62px] rounded-full bg-white ring-[5px] ring-paper shadow-lift flex items-center justify-center">
-              <span className="absolute inset-[3px] rounded-full border-[2.5px] border-ink-950" aria-hidden />
-              <span
-                className={
-                  'relative w-[46px] h-[46px] rounded-full flex items-center justify-center text-white transition-transform duration-150 group-active:scale-[0.86] ' +
-                  (screen === 'upload' ? 'bg-brand-500' : 'bg-ink-950')
-                }
-              >
-                <ApertureIcon size={22} strokeWidth={1.8} />
-              </span>
-            </span>
-          </span>
-          <span className={'text-[11px] font-semibold ' + (screen === 'upload' ? 'text-ink-950' : 'text-ink-400')}>
-            Snap
-          </span>
-          <span className={'w-1 h-1 rounded-full transition-all ' + (screen === 'upload' ? 'bg-brand-500 opacity-100' : 'opacity-0')} />
-        </button>
-
-        <Tab
-          label="Shop"
-          active={screen === 'store'}
-          disabled={!hasList}
-          onClick={() => onNavigate('store')}
-          icon={<CartIcon size={24} strokeWidth={2} />}
-        />
-      </div>
-    </nav>
+          <ApertureIcon size={22} strokeWidth={1.8} />
+        </span>
+      </button>
+    </>
   )
 }
 

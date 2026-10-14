@@ -2,6 +2,9 @@ import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
+import { initSystemAppearance } from './lib/systemAppearance.js'
+
+initSystemAppearance()
 
 // DEV-ONLY design preview of the processing scene: #demo, #demo-text,
 // #demo-slow, #demo-empty. Dead-code-eliminated from production builds.

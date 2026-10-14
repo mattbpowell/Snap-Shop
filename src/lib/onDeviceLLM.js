@@ -67,6 +67,12 @@ export async function checkAppleIntelligence() {
   }
 }
 
+
+// Shared guardrail for every parsing path: corrections must stay on-topic.
+// The small model sometimes "fixes" messy handwriting into a real English
+// word that makes no sense on a shopping list ("Italian" → "Halitosis").
+const STAY_ON_TOPIC = `STAY ON TOPIC: this is a shopping list. Every entry you output must be something a person buys in a grocery, household, or drugstore aisle. When a word is misspelled or hard to read, pick the most common store product that fits the letters AND fits the rest of the list (seasonings near other seasonings, produce near produce). A correction that produces a non-product — a medical condition, body part, emotion, abstract concept, or anything nobody would put on a shopping list (e.g. "Halitosis Seasoning") — is a misreading; use the obvious grocery reading instead ("Italian Seasoning"). If no grocery reading fits, keep the text as written and set needsClarification=true.`
+
 const IMAGE_INSTRUCTIONS = `You read a photo of a shopping list or meal plan (handwritten on paper or a whiteboard, printed, or a screenshot) and produce the full shopping list.
 
 Look at the image directly.
@@ -80,7 +86,9 @@ For each WRITTEN entry, decide whether it is a shopping ITEM or a DISH/MEAL name
 
 Each output must be a real, concrete shoppable product with its correct store section. Do not invent items unrelated to what is written. Bias toward keeping real written entries; the user can delete extras.
 
-Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or hard-to-read handwriting you guessed at. Set it false for clear items and for ingredients you generated for a dish.`
+Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or hard-to-read handwriting you guessed at. Set it false for clear items and for ingredients you generated for a dish.
+
+${STAY_ON_TOPIC}`
 
 /**
  * iOS 27+ only: hand the photo to the on-device model directly (no OCR).
@@ -155,7 +163,9 @@ For each line:
 
 Distinguish a lone abstract word (drop it) from a real product that happens to contain such a word (keep it): "Love" alone is decoration, but "Love Corn" or "I Can't Believe It's Not Butter" are products. When in doubt about a concrete PRODUCT, keep it — the user can delete extras.
 
-Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or a low-confidence reading. Set it false for clear, unambiguous items.`
+Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or a low-confidence reading. Set it false for clear, unambiguous items.
+
+${STAY_ON_TOPIC}`
 
 /**
  * Clean an array of raw OCR strings into structured grocery items.
@@ -182,7 +192,9 @@ Produce the full shopping list:
 - For each DISH the user named: output the dish name itself as one item (forDishes empty, so it stays as a header), AND output 4 to 8 specific ingredients needed to make that dish, each with forDishes set to that dish's name.
 - If an ingredient is needed for MULTIPLE named dishes, output it once with every relevant dish in forDishes.
 
-Each item must be a real, concrete, shoppable product. Assign every item its correct store section. Do not pad with items unrelated to what the user wrote.`
+Each item must be a real, concrete, shoppable product. Assign every item its correct store section. Do not pad with items unrelated to what the user wrote.
+
+${STAY_ON_TOPIC}`
 
 /**
  * Parse free-form typed text into structured items with optional dish nesting.

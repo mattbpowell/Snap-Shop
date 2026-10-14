@@ -56,7 +56,7 @@ extension GrocerySection {
 @available(iOS 26.0, *)
 @Generable
 struct CleanedItem {
-    @Guide(description: "The cleaned, spell-corrected product name in Title Case. Stay close to what was written — fix only obvious OCR or spelling errors, never substitute a different item.")
+    @Guide(description: "The product name in Title Case, as a shopper would write it. It MUST be something sold in a grocery, household, or drugstore aisle. When correcting messy handwriting or OCR, choose the most common store product that fits the letters and the rest of the list (e.g. \"Italian Seasoning\", never an unrelated dictionary word like a medical condition). Fix only obvious errors; never substitute a different item.")
     let name: String
 
     @Guide(description: "The grocery store section where this item is typically found.")
@@ -77,7 +77,7 @@ struct CleanedItemList {
 @available(iOS 26.0, *)
 @Generable
 struct ParsedGroceryItem {
-    @Guide(description: "The cleaned, spell-corrected product name in Title Case. Stay close to what the user wrote — fix only obvious OCR or spelling errors, never substitute a different item.")
+    @Guide(description: "The product name in Title Case, as a shopper would write it. It MUST be something sold in a grocery, household, or drugstore aisle. When correcting messy handwriting or OCR, choose the most common store product that fits the letters and the rest of the list (e.g. \"Italian Seasoning\", never an unrelated dictionary word like a medical condition). Fix only obvious errors; never substitute a different item.")
     let name: String
 
     @Guide(description: "The grocery store section where this item is typically found.")
@@ -418,7 +418,7 @@ public class AppleLLMPlugin: CAPPlugin, CAPBridgedPlugin {
                     Self.markInFlight(nil)
                     if let tempURL { try? FileManager.default.removeItem(at: tempURL) }
                 }
-                let options = GenerationOptions(temperature: 0.2, maximumResponseTokens: 2048)
+                let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 2048)
 
                 let emitter = ParseProgressEmitter(plugin: self)
                 func run(_ session: LanguageModelSession) async throws -> [[String: Any]] {
@@ -505,7 +505,7 @@ public class AppleLLMPlugin: CAPPlugin, CAPBridgedPlugin {
                     // Generous token budget + low temperature so the model
                     // faithfully enumerates a long list rather than truncating
                     // or paraphrasing it down to a few items.
-                    let options = GenerationOptions(temperature: 0.2, maximumResponseTokens: 2048)
+                    let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 2048)
                     let response = try await session.respond(
                         to: prompt,
                         generating: CleanedItemList.self,
@@ -532,7 +532,7 @@ public class AppleLLMPlugin: CAPPlugin, CAPBridgedPlugin {
                                 let session = instructions.isEmpty
                                     ? LanguageModelSession(model: pcc)
                                     : LanguageModelSession(model: pcc, instructions: { instructions })
-                                let options = GenerationOptions(temperature: 0.2, maximumResponseTokens: 2048)
+                                let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 2048)
                                 let response = try await session.respond(
                                     to: prompt,
                                     generating: CleanedItemList.self,
@@ -578,7 +578,7 @@ public class AppleLLMPlugin: CAPPlugin, CAPBridgedPlugin {
                     let session = instructions.isEmpty
                         ? LanguageModelSession()
                         : LanguageModelSession(instructions: { instructions })
-                    let options = GenerationOptions(temperature: 0.3, maximumResponseTokens: 2048)
+                    let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 2048)
                     let stream = session.streamResponse(
                         to: prompt,
                         generating: ParsedGroceryList.self,

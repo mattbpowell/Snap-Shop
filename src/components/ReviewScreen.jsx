@@ -3,13 +3,15 @@ import { DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSens
 import { CategorySection } from './CategorySection.jsx'
 import { CATEGORIES, groupByCategory } from '../utils/categories.js'
 import { CartIcon, PlusIcon, PrintIcon, TrashIcon } from './icons.jsx'
-import { DOCK_CLEARANCE } from './BottomNav.jsx'
+import { dockCtaStyle } from './BottomNav.jsx'
+import { useDockCollapsed } from '../hooks/useDockCollapsed.js'
 import { useClaude } from '../hooks/useClaude.js'
 import { printList } from '../utils/printList.js'
 import { FlaggedItemsSection, isAutoFlagNote } from './FlaggedItemsSection.jsx'
 
 export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard }) {
   const { suggestExpansions } = useClaude()
+  const dockCollapsed = useDockCollapsed()
   const [newCategory, setNewCategory] = useState('')
   const [draggedItem, setDraggedItem] = useState(null)
   const [overCategory, setOverCategory] = useState(null)
@@ -226,8 +228,8 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
       )}
 
       <div
-        className="fixed left-0 right-0 z-40 px-5 pt-6 pointer-events-none bg-gradient-to-t from-paper from-55% via-paper/90 to-transparent"
-        style={{ bottom: 0, paddingBottom: DOCK_CLEARANCE }}
+        className="fixed left-0 right-0 z-40 pr-5 pt-6 pointer-events-none bg-gradient-to-t from-paper from-55% via-paper/90 to-transparent"
+        style={dockCtaStyle(dockCollapsed)}
       >
         <div className="max-w-xl mx-auto pointer-events-auto">
           <button
