@@ -6,7 +6,7 @@ import { CartIcon, PlusIcon, PrintIcon, TrashIcon } from './icons.jsx'
 import { DOCK_CLEARANCE } from './BottomNav.jsx'
 import { useClaude } from '../hooks/useClaude.js'
 import { printList } from '../utils/printList.js'
-import { FlaggedItemsSection } from './FlaggedItemsSection.jsx'
+import { FlaggedItemsSection, isAutoFlagNote } from './FlaggedItemsSection.jsx'
 
 export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard }) {
   const { suggestExpansions } = useClaude()
@@ -60,9 +60,20 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
   const groups = groupByCategory(cleanItems, displayOrder)
   const missingCategories = CATEGORIES.filter(c => !presentCategories.has(c))
 
-  const handleResolveFlagged = (id, correctedName) => {
-    onRename(id, { name: correctedName, flagged: false, note: null })
+  // Unflag (optionally renamed). Keep real notes like "for Tacos"; drop only
+  // the auto "double-check" note.
+  const resolveItem = (item, name) => {
+    onRename(item.id, {
+      name: name ?? item.name,
+      flagged: false,
+      note: isAutoFlagNote(item.note) ? null : item.note,
+    })
   }
+  const handleResolveFlagged = (id, correctedName) => {
+    const item = list.items.find(i => i.id === id)
+    if (item) resolveItem(item, correctedName)
+  }
+  const handleAcceptAll = () => flaggedItems.forEach(i => resolveItem(i))
 
   // While dragging, show all categories (including empty ones) as drop targets
   const emptyDropZones = draggedItem
@@ -137,6 +148,11 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
         items={flaggedItems}
         onResolve={handleResolveFlagged}
         onDismiss={onDelete}
+        onAcceptAll={handleAcceptAll}
+        onSuggest={handleSuggest}
+        onAddItems={handleAddItems}
+        onReplaceItems={handleReplaceItems}
+        onNestItems={handleNestItems}
       />
 
       <DndContext

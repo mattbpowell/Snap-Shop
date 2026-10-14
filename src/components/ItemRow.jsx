@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { CheckIcon, FlagIcon, GripIcon, SparkleFilledIcon, XIcon } from './icons.jsx'
 import { SuggestionsPanel } from './SuggestionsPanel.jsx'
+import { isAutoFlagNote } from './FlaggedItemsSection.jsx'
 
 export function ItemRow({
   item,
@@ -87,7 +88,7 @@ export function ItemRow({
                     <span className="ml-1 text-sm text-ink-400 font-normal">{item.quantity}</span>
                   )}
                 </div>
-                {item.note && (
+                {item.note && !isAutoFlagNote(item.note) && (
                   <div className="mt-0.5 text-xs text-ink-400 truncate">{item.note}</div>
                 )}
               </button>
@@ -173,7 +174,7 @@ export function ItemRow({
             </span>
           )}
         </span>
-        {item.note && (
+        {item.note && !isAutoFlagNote(item.note) && (
           <span className={'block mt-0.5 text-xs truncate ' + (item.checked ? 'text-ink-200' : 'text-ink-400')}>
             {item.note}
           </span>

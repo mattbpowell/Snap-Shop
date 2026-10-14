@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckIcon, PlusIcon, SparkleIcon, XIcon } from './icons.jsx'
+import { CheckIcon, PlusIcon, SparkleFilledIcon, XIcon } from './icons.jsx'
 
 /**
  * Inline panel shown beneath an item in Review mode when the user wants to
@@ -84,7 +84,7 @@ export function SuggestionsPanel({
       <div className="rounded-xl border border-ink-200 bg-ink-50/70 p-3">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <SparkleIcon size={13} className="text-brand-600 flex-none" />
+            <SparkleFilledIcon size={13} className="text-ai-violet flex-none" />
             <span className="text-xs font-medium text-ink-700 truncate">
               Make “{itemName}” more specific
             </span>

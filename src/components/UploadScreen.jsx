@@ -289,7 +289,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
 
       {/* Notepad */}
       <div className="card overflow-hidden">
-        <label htmlFor="list-input" className="flex items-center gap-1.5 px-4 pt-3.5 text-xs font-medium text-ink-400">
+        <label htmlFor="list-input" className="flex items-center gap-1.5 px-4 pt-3.5 pb-1.5 text-xs font-medium text-ink-400 border-b border-ink-950/[0.06]">
           <SparkleFilledIcon size={12} className="text-ai-violet" />
           Name a meal and we’ll pick the ingredients
         </label>
@@ -299,7 +299,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
           onChange={e => setText(e.target.value)}
           placeholder={'milk, eggs, bread\nTacos Tuesday, spaghetti Wednesday'}
           rows={5}
-          className="ruled w-full resize-none bg-transparent px-4 pb-3 text-[16px] text-ink-950 placeholder:text-ink-300 focus:outline-none"
+          className="ruled block w-full resize-none bg-transparent px-4 py-0 text-[16px] text-ink-950 placeholder:text-ink-300 focus:outline-none"
         />
       </div>
 

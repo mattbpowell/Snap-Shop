@@ -648,10 +648,10 @@ export function useClaude() {
                   // headers come through plain; generated ingredients carry
                   // their parent dish(es) as a "for <Dish>" note. Ambiguous
                   // entries (shorthand, variant choices) come back flagged so
-                  // they land in the double-check section with ✨ suggestions.
+                  // they land in the Double-check section (Keep / Options / Remove).
                   const note = p.parents && p.parents.length > 0
                     ? `for ${p.parents.join(', ')}`
-                    : (p.needsClarification ? 'Double-check — tap ✨ for options' : null)
+                    : null
                   return {
                     id: genId(),
                     name,
@@ -705,7 +705,7 @@ export function useClaude() {
                       ? p.section
                       : categorizeItem(name),
                     quantity: null,
-                    note: p.needsClarification ? 'Double-check — tap ✨ for options' : null,
+                    note: null,
                     flagged: Boolean(p.needsClarification),
                     checked: false,
                   }
@@ -788,7 +788,7 @@ export function useClaude() {
               const name = normalizeItemName(entry.name)
               const note = entry.parents && entry.parents.length > 0
                 ? `for ${entry.parents.join(', ')}`
-                : (entry.needsClarification ? 'Double-check — tap ✨ for options' : null)
+                : null
               return {
                 id: genId(),
                 name,

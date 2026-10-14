@@ -1,42 +1,76 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckIcon, FlagIcon, XIcon } from './icons.jsx'
+import { CheckIcon, FlagIcon, SparkleFilledIcon, XIcon } from './icons.jsx'
+import { SuggestionsPanel } from './SuggestionsPanel.jsx'
+
+// Legacy auto-note from older builds ("Double-check — tap ✨ for options").
+// It's redundant inside this section (the buttons say it), so hide it.
+export function isAutoFlagNote(note) {
+  return typeof note === 'string' && /^double-check/i.test(note.trim())
+}
 
 /**
- * Renders a titled section of flagged items above the main categorized list.
- * Maps to the existing schema: name (normalized), original (raw), note (reason).
+ * "Double-check" section above the categorized list. Each flagged entry has
+ * three explicit actions:
+ *   ✓ Keep     — it's right; unflag it and file it under its aisle
+ *   ✦ Options  — ask the on-device model for specific picks (inline panel)
+ *   ✕          — remove it
+ * Tapping the name edits it. "Keep all" accepts everything at once.
  *
  * Props:
- *   items       — array of flagged items
- *   onResolve   — (id, correctedName) => void
- *   onDismiss   — (id) => void  (optional)
+ *   items         — flagged items
+ *   onResolve     — (id, name) => void   unflag (optionally renamed)
+ *   onDismiss     — (id) => void         delete
+ *   onAcceptAll   — () => void
+ *   onSuggest, onAddItems, onReplaceItems, onNestItems — SuggestionsPanel wiring
  */
-export function FlaggedItemsSection({ items, onResolve, onDismiss }) {
+export function FlaggedItemsSection({
+  items,
+  onResolve,
+  onDismiss,
+  onAcceptAll,
+  onSuggest,
+  onAddItems,
+  onReplaceItems,
+  onNestItems,
+}) {
   if (!items?.length) return null
   return (
     <section className="mb-4 rounded-3xl border border-amber-200/80 bg-gradient-to-b from-amber-50 to-white p-4 shadow-soft animate-fade-up">
-      <header className="mb-3 flex items-start gap-2">
+      <header className="mb-3 flex items-center gap-2.5">
         <span
-          className="flex-none w-7 h-7 rounded-full bg-amber-500 text-white flex items-center justify-center mt-0.5"
+          className="flex-none w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center"
           aria-hidden="true"
         >
-          <FlagIcon size={14} strokeWidth={2.2} />
+          <FlagIcon size={15} strokeWidth={2.2} />
         </span>
-        <div className="min-w-0">
-          <h3 className="display text-[15px] font-bold text-amber-900">
-            Double-check {items.length === 1 ? 'this item' : `these ${items.length} items`}
+        <div className="flex-1 min-w-0">
+          <h3 className="display text-[15px] font-bold text-amber-950">
+            Double-check {items.length === 1 ? '1 item' : `${items.length} items`}
           </h3>
-          <p className="text-xs text-amber-800/80 mt-0.5">
-            Tap any item to correct it.
-          </p>
+          <p className="text-xs text-amber-800/75">Keep it, refine it, or remove it.</p>
         </div>
+        {onAcceptAll && items.length > 1 && (
+          <button
+            type="button"
+            onClick={onAcceptAll}
+            className="flex-none inline-flex items-center gap-1 h-8 px-3 rounded-full bg-ink-950 text-white text-xs font-semibold active:scale-95 transition"
+          >
+            <CheckIcon size={13} strokeWidth={2.6} />
+            Keep all
+          </button>
+        )}
       </header>
       <div className="space-y-2">
         {items.map(item => (
           <FlaggedItemCard
             key={item.id}
             item={item}
-            onResolve={(correctedName) => onResolve?.(item.id, correctedName)}
+            onResolve={(name) => onResolve?.(item.id, name)}
             onDismiss={onDismiss ? () => onDismiss(item.id) : undefined}
+            onSuggest={onSuggest}
+            onAddItems={onAddItems}
+            onReplaceItems={onReplaceItems ? (chosen) => onReplaceItems(item.id, chosen) : undefined}
+            onNestItems={onNestItems ? (chosen, parentName) => onNestItems(item.id, chosen, parentName) : undefined}
           />
         ))}
       </div>
@@ -44,16 +78,13 @@ export function FlaggedItemsSection({ items, onResolve, onDismiss }) {
   )
 }
 
-function FlaggedItemCard({ item, onResolve, onDismiss }) {
+function FlaggedItemCard({ item, onResolve, onDismiss, onSuggest, onAddItems, onReplaceItems, onNestItems }) {
   const [isEditing, setIsEditing] = useState(false)
   const [editValue, setEditValue] = useState(item.name)
-  const [resolvedName, setResolvedName] = useState(null)
+  const [showOptions, setShowOptions] = useState(false)
   const inputRef = useRef(null)
 
-  useEffect(() => {
-    setEditValue(item.name)
-  }, [item.name])
-
+  useEffect(() => { setEditValue(item.name) }, [item.name])
   useEffect(() => {
     if (isEditing && inputRef.current) {
       inputRef.current.focus()
@@ -61,156 +92,108 @@ function FlaggedItemCard({ item, onResolve, onDismiss }) {
     }
   }, [isEditing])
 
-  const handleSave = () => {
+  const save = () => {
     const trimmed = editValue.trim()
     if (!trimmed) return
     onResolve(trimmed)
-    setResolvedName(trimmed)
     setIsEditing(false)
   }
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') handleSave()
-    if (e.key === 'Escape') {
-      setEditValue(item.name)
-      setIsEditing(false)
-    }
-  }
-
-  // Once resolved, render as a normal-looking item (no amber, no flag)
-  if (resolvedName) {
-    return (
-      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-ink-200">
-        <span className="flex-none w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center">
-          <CheckIcon size={12} strokeWidth={2.6} />
-        </span>
-        <span className="text-[15px] text-ink-900">{resolvedName}</span>
-        {item.quantity && (
-          <span className="text-sm text-ink-400">{item.quantity}</span>
-        )}
-      </div>
-    )
-  }
+  const note = isAutoFlagNote(item.note) ? null : item.note
+  const showOriginal = item.original && item.original.toLowerCase() !== item.name.toLowerCase()
+  const canSuggest = typeof onSuggest === 'function'
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setIsEditing(true)}
-        aria-label={`Flagged item: ${item.name}. Tap to edit.`}
-        className="w-full flex items-center gap-3 px-3 py-3 rounded-xl bg-white border border-amber-200 hover:border-amber-300 text-left transition"
-      >
-        <span
-          className="flex-none w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold"
-          aria-hidden="true"
-        >
-          ?
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-medium text-ink-900 truncate">
-            {item.name}
-            {item.quantity && (
-              <span className="ml-1.5 text-sm text-ink-400 font-normal">{item.quantity}</span>
-            )}
-          </span>
-          {item.note && (
-            <span className="block text-xs text-amber-800 mt-0.5 leading-tight">
-              {item.note}
-            </span>
-          )}
-          {item.original && item.original.toLowerCase() !== item.name.toLowerCase() && (
-            <span className="block text-[11px] text-ink-500 mt-0.5">
-              As written: “{item.original}”
-            </span>
-          )}
-          <span className="block text-[11px] text-amber-700/80 mt-1">Tap to edit</span>
-        </span>
-        <span className="flex-none text-amber-700 text-lg leading-none" aria-hidden="true">›</span>
-      </button>
-
-      {isEditing && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/40"
-            onClick={() => {
-              setEditValue(item.name)
-              setIsEditing(false)
+    <div className="rounded-2xl bg-white border border-amber-200/70 overflow-hidden">
+      <div className="px-3.5 pt-3 pb-2.5">
+        {isEditing ? (
+          <input
+            ref={inputRef}
+            value={editValue}
+            onChange={e => setEditValue(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') save()
+              if (e.key === 'Escape') { setEditValue(item.name); setIsEditing(false) }
             }}
-            aria-hidden="true"
+            onBlur={save}
+            autoCapitalize="words"
+            className="input-base py-2"
+            aria-label="Item name"
           />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Edit flagged item"
-            className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-2xl shadow-lift px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] animate-fade-up"
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className="block w-full min-w-0 text-left"
+            aria-label={`Edit ${item.name}`}
           >
-            <div className="w-10 h-1 bg-ink-200 rounded-full mx-auto mb-4" aria-hidden="true" />
+            <span className="block text-[15px] font-semibold text-ink-950 truncate">
+              {item.name}
+              {item.quantity && <span className="ml-1.5 text-sm text-ink-400 font-normal">{item.quantity}</span>}
+            </span>
+            {(note || showOriginal) && (
+              <span className="block text-xs text-ink-400 truncate mt-0.5">
+                {note}
+                {note && showOriginal ? ' · ' : ''}
+                {showOriginal && <>written “{item.original}”</>}
+              </span>
+            )}
+          </button>
+        )}
 
+        {!isEditing && (
+          <div className="mt-2.5 flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                setEditValue(item.name)
-                setIsEditing(false)
-              }}
-              aria-label="Close"
-              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-ink-400 hover:text-ink-700 hover:bg-ink-100 transition"
+              onClick={() => onResolve(item.name)}
+              aria-label={`Keep ${item.name}`}
+              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold active:scale-90 transition"
             >
-              <XIcon size={16} />
+              <CheckIcon size={13} strokeWidth={2.6} />
+              Keep
             </button>
-
-            {item.original && (
-              <p className="text-xs text-ink-500 mb-1">
-                As written: <span className="font-medium text-ink-700">“{item.original}”</span>
-              </p>
-            )}
-            {item.note && (
-              <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg mb-4 flex items-start gap-2">
-                <FlagIcon size={14} className="text-amber-600 flex-none mt-0.5" />
-                <span>{item.note}</span>
-              </div>
-            )}
-
-            <label htmlFor="flagged-item-input" className="block text-sm font-medium text-ink-700 mb-2">
-              What is this item?
-            </label>
-            <input
-              id="flagged-item-input"
-              ref={inputRef}
-              type="text"
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="e.g., Whole Milk"
-              autoCapitalize="words"
-              autoCorrect="on"
-              className="w-full px-3.5 py-3 text-base rounded-xl border-[1.5px] border-ink-200 bg-ink-50 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:bg-white outline-none transition"
-            />
-
-            <div className="flex items-center gap-2 mt-4">
-              {onDismiss && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsEditing(false)
-                    onDismiss()
-                  }}
-                  className="flex-none px-4 py-3 rounded-xl text-sm font-medium text-red-600 border-[1.5px] border-red-200 hover:bg-red-50 transition"
-                >
-                  Remove
-                </button>
-              )}
+            {canSuggest && (
               <button
                 type="button"
-                onClick={handleSave}
-                disabled={!editValue.trim()}
-                className="btn-primary flex-1 py-3 rounded-xl text-base"
+                onClick={() => setShowOptions(s => !s)}
+                aria-expanded={showOptions}
+                aria-label={`Options for ${item.name}`}
+                className={
+                  'h-8 px-2.5 inline-flex items-center gap-1 rounded-full text-xs font-semibold active:scale-90 transition ' +
+                  (showOptions ? 'bg-ai animate-shimmer text-white shadow-glow' : 'bg-ai-violet/[0.08] text-ai-violet')
+                }
               >
-                Save
+                <SparkleFilledIcon size={12} />
+                Options
               </button>
-            </div>
+            )}
+            {onDismiss && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                aria-label={`Remove ${item.name}`}
+                className="ml-auto w-8 h-8 flex items-center justify-center rounded-full text-ink-300 active:text-red-500 active:bg-red-50 transition"
+              >
+                <XIcon size={15} />
+              </button>
+            )}
           </div>
-        </>
+        )}
+      </div>
+
+      {showOptions && canSuggest && (
+        <div className="border-t border-amber-100">
+          <SuggestionsPanel
+            itemName={item.name}
+            itemNote={note}
+            onSuggest={onSuggest}
+            onAddItems={chosen => { onAddItems?.(chosen); onResolve(item.name) }}
+            onReplaceItems={chosen => onReplaceItems?.(chosen)}
+            onNestItems={onNestItems ? (chosen, parentName) => { onNestItems(chosen, parentName); onResolve(item.name) } : undefined}
+            onClose={() => setShowOptions(false)}
+          />
+        </div>
       )}
-    </>
+    </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, FlagIcon } from './icons.jsx'
+import { isAutoFlagNote } from './FlaggedItemsSection.jsx'
 
 /**
  * Swipe-to-check store-mode row.
@@ -206,7 +207,7 @@ export function SwipeableListItem({ item, onToggle }) {
               </span>
             )}
           </span>
-          {item.note && (
+          {item.note && !isAutoFlagNote(item.note) && (
             <span
               className={
                 'block mt-0.5 text-xs truncate ' +

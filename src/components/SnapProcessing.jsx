@@ -114,7 +114,7 @@ export function SnapProcessing({ preview, text, status, progress, done, finalCou
               {preview ? (
                 <img src={preview} alt="" className="absolute inset-0 w-full h-full object-cover" />
               ) : (
-                <div className="absolute inset-0 bg-[#FFFDF6] ruled px-3 pt-2.5 font-hand text-ink-800 text-[13px] overflow-hidden">
+                <div className="absolute inset-0 bg-[#FFFDF6] ruled px-3 pt-0 font-hand text-ink-800 text-[13px] overflow-hidden">
                   <p className="whitespace-pre-wrap break-words" style={{ lineHeight: '32px' }}>
                     {text}
                   </p>

@@ -118,7 +118,8 @@ button {
     rgba(10, 11, 15, 0.06) 31px,
     rgba(10, 11, 15, 0.06) 32px
   );
-  background-position: 0 10px;
+  background-position: 0 0;
+  background-attachment: local;
   line-height: 32px;
 }
 

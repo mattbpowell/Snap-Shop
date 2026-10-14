@@ -27,27 +27,34 @@ export function BottomNav({ screen, list, onNavigate }) {
           icon={<ListGlyph />}
         />
 
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={() => onNavigate('upload')}
-            aria-label="Snap a list"
-            className="group -translate-y-4 flex flex-col items-center focus:outline-none"
-          >
-            {/* Shutter: outer ring + inner disc */}
-            <span className="relative w-[66px] h-[66px] rounded-full bg-white shadow-lift ring-[3px] ring-ink-950 flex items-center justify-center">
+        {/* Same skeleton as the other tabs (icon slot · label · dot) so all
+            three labels share a baseline; the shutter rises out of the
+            icon slot above the bar. */}
+        <button
+          type="button"
+          onClick={() => onNavigate('upload')}
+          aria-label="Snap a list"
+          aria-current={screen === 'upload' ? 'page' : undefined}
+          className="group flex flex-col items-center justify-center gap-0.5 h-full focus:outline-none"
+        >
+          <span className="relative w-6 h-6">
+            <span className="absolute left-1/2 bottom-[-2px] -translate-x-1/2 w-[62px] h-[62px] rounded-full bg-white ring-[5px] ring-paper shadow-lift flex items-center justify-center">
+              <span className="absolute inset-[3px] rounded-full border-[2.5px] border-ink-950" aria-hidden />
               <span
                 className={
-                  'w-[52px] h-[52px] rounded-full flex items-center justify-center text-white transition-transform duration-150 group-active:scale-[0.86] ' +
+                  'relative w-[46px] h-[46px] rounded-full flex items-center justify-center text-white transition-transform duration-150 group-active:scale-[0.86] ' +
                   (screen === 'upload' ? 'bg-brand-500' : 'bg-ink-950')
                 }
               >
-                <ApertureIcon size={24} strokeWidth={1.8} />
+                <ApertureIcon size={22} strokeWidth={1.8} />
               </span>
             </span>
-            <span className="mt-1 text-[11px] font-semibold text-ink-950">Snap</span>
-          </button>
-        </div>
+          </span>
+          <span className={'text-[11px] font-semibold ' + (screen === 'upload' ? 'text-ink-950' : 'text-ink-400')}>
+            Snap
+          </span>
+          <span className={'w-1 h-1 rounded-full transition-all ' + (screen === 'upload' ? 'bg-brand-500 opacity-100' : 'opacity-0')} />
+        </button>
 
         <Tab
           label="Shop"
