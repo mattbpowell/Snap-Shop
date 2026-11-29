@@ -32,8 +32,11 @@ export function SnapCoverageCard({ source, onAddLine, onStatus }) {
   const accounted = onList + dismissed
   const allGood = skipped.length === 0
 
-  const add = (line) => {
-    onAddLine(lineToItemText(line))
+  // `text` = the user's edited version; falls back to what OCR read.
+  const add = (line, text) => {
+    const name = (text ?? lineToItemText(line)).trim()
+    if (!name) return
+    onAddLine(name)
     onStatus(line.id, 'added')
   }
 
@@ -79,25 +82,14 @@ export function SnapCoverageCard({ source, onAddLine, onStatus }) {
       {skipped.length > 0 && (
         <ul className="mt-3 space-y-1.5">
           {skipped.map(line => (
-            <li key={line.id} className="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-2xl bg-amber-50 border border-amber-200/70">
-              <span className="flex-1 min-w-0 text-[15px] text-ink-900 truncate">“{line.text}”</span>
-              <button
-                type="button"
-                onClick={() => add(line)}
-                className="flex-none h-8 px-2.5 inline-flex items-center gap-1 rounded-full bg-ink-950 text-white text-xs font-semibold active:scale-90 transition"
-              >
-                <PlusIcon size={13} strokeWidth={2.4} />
-                Add
-              </button>
-              <button
-                type="button"
-                onClick={() => onStatus(line.id, 'dismissed')}
-                aria-label={`Not needed: ${line.text}`}
-                className="flex-none w-8 h-8 flex items-center justify-center rounded-full text-ink-300 active:text-ink-600 transition"
-              >
-                <XIcon size={15} />
-              </button>
-            </li>
+            <EditableLineRow
+              key={line.id}
+              line={line}
+              tone="skipped"
+              addLabel="Add"
+              onAdd={text => add(line, text)}
+              onDismiss={() => onStatus(line.id, 'dismissed')}
+            />
           ))}
         </ul>
       )}
@@ -116,17 +108,13 @@ export function SnapCoverageCard({ source, onAddLine, onStatus }) {
           {showNoise && (
             <ul className="mt-2 space-y-1.5">
               {noise.map(line => (
-                <li key={line.id} className="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-2xl bg-ink-50">
-                  <span className="flex-1 min-w-0 text-sm text-ink-500 truncate">“{line.text}”</span>
-                  <button
-                    type="button"
-                    onClick={() => add(line)}
-                    className="flex-none h-8 px-2.5 inline-flex items-center gap-1 rounded-full bg-white border border-ink-950/10 text-ink-700 text-xs font-semibold active:scale-90 transition"
-                  >
-                    <PlusIcon size={13} strokeWidth={2.4} />
-                    Add anyway
-                  </button>
-                </li>
+                <EditableLineRow
+                  key={line.id}
+                  line={line}
+                  tone="noise"
+                  addLabel="Add anyway"
+                  onAdd={text => add(line, text)}
+                />
               ))}
             </ul>
           )}
@@ -159,6 +147,8 @@ const STATUS_STYLE = {
 function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
   useSuppressDock()
   const [selectedId, setSelectedId] = useState(null)
+  const [drafts, setDrafts] = useState({})
+  const draftFor = (line) => drafts[line.id] ?? lineToItemText(line)
   const lines = source.lines
   const selected = lines.find(l => l.id === selectedId)
   const { total, onList, dismissed, skipped } = summarize(lines)
@@ -215,12 +205,23 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
               {(STATUS_STYLE[selected.status] || STATUS_STYLE.noise).label}
             </div>
-            <div className="mt-0.5 text-[17px] font-semibold">“{selected.text}”</div>
+            {selected.status === 'skipped' || selected.status === 'noise' || selected.status === 'dismissed' ? (
+              <input
+                key={selected.id}
+                value={draftFor(selected)}
+                onChange={e => setDrafts(d => ({ ...d, [selected.id]: e.target.value }))}
+                autoCapitalize="words"
+                aria-label="Item name to add"
+                className="mt-1.5 w-full rounded-2xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-[17px] font-semibold text-white placeholder:text-white/40 focus:outline-none focus:border-white/40"
+              />
+            ) : (
+              <div className="mt-0.5 text-[17px] font-semibold">“{selected.text}”</div>
+            )}
             {(selected.status === 'skipped' || selected.status === 'noise' || selected.status === 'dismissed') && (
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => onAdd(selected)}
+                  onClick={() => onAdd(selected, draftFor(selected))}
                   className="btn flex-1 py-3 rounded-2xl bg-white text-ink-950 text-[15px]"
                 >
                   <PlusIcon size={16} strokeWidth={2.4} />
@@ -247,6 +248,56 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** A skipped / ignored line, editable before it's added. */
+function EditableLineRow({ line, tone, addLabel, onAdd, onDismiss }) {
+  const [text, setText] = useState(() => lineToItemText(line))
+  const skipped = tone === 'skipped'
+  const submit = () => text.trim() && onAdd(text)
+  return (
+    <li
+      className={
+        'flex items-center gap-2 pl-1.5 pr-1.5 py-1.5 rounded-2xl ' +
+        (skipped ? 'bg-amber-50 border border-amber-200/70' : 'bg-ink-50')
+      }
+    >
+      <input
+        value={text}
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') { e.currentTarget.blur(); submit() } }}
+        autoCapitalize="words"
+        enterKeyHint="done"
+        aria-label={`Edit before adding: ${line.text}`}
+        className={
+          'flex-1 min-w-0 rounded-xl bg-transparent px-2 py-1.5 text-[16px] focus:outline-none focus:bg-white focus:ring-2 transition ' +
+          (skipped ? 'text-ink-900 focus:ring-amber-300' : 'text-ink-500 focus:ring-ink-200')
+        }
+      />
+      <button
+        type="button"
+        onClick={submit}
+        disabled={!text.trim()}
+        className={
+          'flex-none h-8 px-2.5 inline-flex items-center gap-1 rounded-full text-xs font-semibold active:scale-90 disabled:opacity-40 transition ' +
+          (skipped ? 'bg-ink-950 text-white' : 'bg-white border border-ink-950/10 text-ink-700')
+        }
+      >
+        <PlusIcon size={13} strokeWidth={2.4} />
+        {addLabel}
+      </button>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={`Not needed: ${line.text}`}
+          className="flex-none w-8 h-8 flex items-center justify-center rounded-full text-ink-300 active:text-ink-600 transition"
+        >
+          <XIcon size={15} />
+        </button>
+      )}
+    </li>
   )
 }
 
