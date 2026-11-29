@@ -18,6 +18,7 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5B70D08E56594334B60FBA49 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4F3995499B0E436F21CFB7D2 /* AppIcon.icon */; };
 		7533C2EB90F6457A3D2B6443 /* AppleLLMPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C53159780C49C18D5383B6E /* AppleLLMPlugin.swift */; };
 		8B292A3F57A238FB5DD1DF80 /* NativeDockPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB708BCE41C60DE0180D2576 /* NativeDockPlugin.swift */; };
 		90D13D6B6E1BD323D9CCEE7B /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7232D0E2392C3F29F59CD6 /* SceneDelegate.swift */; };
@@ -30,6 +31,7 @@
 		0DE21D77B6EDCB89858F3BE2 /* ShopTogetherPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopTogetherPlugin.swift; sourceTree = "<group>"; };
 		2C53159780C49C18D5383B6E /* AppleLLMPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleLLMPlugin.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		4F3995499B0E436F21CFB7D2 /* AppIcon.icon */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		4F85DC7A24E285A040153B8E /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -128,6 +130,7 @@
 				D4A6F605C875167153F7FBD5 /* MainViewController.swift */,
 				6D7232D0E2392C3F29F59CD6 /* SceneDelegate.swift */,
 				4F85DC7A24E285A040153B8E /* App.entitlements */,
+				4F3995499B0E436F21CFB7D2 /* AppIcon.icon */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -247,6 +250,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				5B70D08E56594334B60FBA49 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

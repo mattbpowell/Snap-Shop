@@ -71,6 +71,11 @@ final class DockView: UIView {
     private let shutter = UIVisualEffectView(effect: nil)
     private let shutterDisc = UIView()
     private let shutterRing = UIView()
+    // Rainbow ring: a conic gradient masked to a stroke, slowly turning —
+    // the same AI spectrum the app uses for "the model is working".
+    private let ringGradient = CAGradientLayer()
+    private let ringMask = CAShapeLayer()
+    private let ringWidth: CGFloat = 3.5
     private let shutterIcon = UIImageView()
     private let listButton = UIButton(type: .system)
     private let shopButton = UIButton(type: .system)
@@ -122,8 +127,31 @@ final class DockView: UIView {
 
         // Shutter: ink ring + ink disc with the aperture glyph, on glass.
         shutterRing.isUserInteractionEnabled = false
-        shutterRing.layer.borderWidth = 2.5
-        shutterRing.layer.borderColor = ink.cgColor
+        ringGradient.type = .conic
+        ringGradient.startPoint = CGPoint(x: 0.5, y: 0.5)
+        ringGradient.endPoint = CGPoint(x: 0.5, y: 0)
+        ringGradient.colors = [
+            UIColor(red: 139/255, green: 92/255, blue: 246/255, alpha: 1),  // violet
+            UIColor(red: 236/255, green: 72/255, blue: 153/255, alpha: 1),  // pink
+            UIColor(red: 251/255, green: 146/255, blue: 60/255, alpha: 1),  // orange
+            UIColor(red: 250/255, green: 204/255, blue: 21/255, alpha: 1),  // yellow
+            UIColor(red: 34/255, green: 211/255, blue: 238/255, alpha: 1),  // cyan
+            UIColor(red: 139/255, green: 92/255, blue: 246/255, alpha: 1),  // back to violet
+        ].map(\.cgColor)
+        ringMask.fillColor = UIColor.clear.cgColor
+        ringMask.strokeColor = UIColor.black.cgColor
+        ringMask.lineWidth = ringWidth
+        ringGradient.mask = ringMask
+        shutterRing.layer.addSublayer(ringGradient)
+        if !UIAccessibility.isReduceMotionEnabled {
+            let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+            spin.fromValue = 0
+            spin.toValue = Double.pi * 2
+            spin.duration = 8
+            spin.repeatCount = .infinity
+            spin.isRemovedOnCompletion = false
+            ringGradient.add(spin, forKey: "spin")
+        }
         shutterDisc.isUserInteractionEnabled = false
         shutterIcon.image = UIImage(systemName: "camera.aperture",
                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .medium))
@@ -236,7 +264,9 @@ final class DockView: UIView {
         shutter.center = state.collapsed ? collapsedCenter : expandedCenter
 
         shutterRing.frame = shutter.bounds.insetBy(dx: 3, dy: 3)
-        shutterRing.layer.cornerRadius = shutterRing.bounds.width / 2
+        ringGradient.frame = shutterRing.bounds
+        ringMask.frame = shutterRing.bounds
+        ringMask.path = UIBezierPath(ovalIn: shutterRing.bounds.insetBy(dx: ringWidth / 2, dy: ringWidth / 2)).cgPath
         shutterDisc.frame = shutter.bounds.insetBy(dx: 8, dy: 8)
         shutterDisc.layer.cornerRadius = shutterDisc.bounds.width / 2
         shutterIcon.frame = shutterDisc.bounds

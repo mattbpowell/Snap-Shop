@@ -118,7 +118,9 @@ export function BottomNav({ screen, list, onNavigate }) {
             : `calc(${SAFE} + ${BAR_GAP + 34}px)`,
         }}
       >
-        <span className="absolute inset-[3px] rounded-full border-[2.5px] border-ink-950" aria-hidden />
+        {/* Rainbow ring (AI spectrum), slowly turning */}
+        <span className="absolute inset-[3px] rounded-full bg-ai-conic animate-[spin-slow_8s_linear_infinite]" aria-hidden />
+        <span className="absolute inset-[6.5px] rounded-full bg-white" aria-hidden />
         <span
           className={
             'relative w-[46px] h-[46px] rounded-full flex items-center justify-center text-white transition-transform duration-150 group-active:scale-[0.86] ' +
