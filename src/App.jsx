@@ -16,7 +16,8 @@ export default function App() {
     toggleChecked,
     clearChecked,
     archiveAndReset,
-    discardList
+    discardList,
+    setCoverageStatus
   } = useList()
 
   const [screen, setScreen] = useState('upload')
@@ -30,8 +31,8 @@ export default function App() {
     if (!list && screen !== 'upload') setScreen('upload')
   }, [list, screen])
 
-  const handleListReady = (items) => {
-    startList(items)
+  const handleListReady = (items, source) => {
+    startList(items, source)
     setScreen('review')
   }
 
@@ -89,6 +90,7 @@ export default function App() {
           onAddItem={addItem}
           onStart={handleStart}
           onDiscard={handleDiscard}
+          onCoverageStatus={setCoverageStatus}
         />
         <BottomNav screen="review" list={list} onNavigate={handleNavigate} />
       </>

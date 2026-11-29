@@ -39,6 +39,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
   const [blurWarning, setBlurWarning] = useState(null)
   const [showBlurSheet, setShowBlurSheet] = useState(false)
   const [pendingItems, setPendingItems] = useState(null)
+  const [pendingSource, setPendingSource] = useState(null)
   const [pingState, setPingState] = useState({ status: 'idle', result: null })
   // Processing scene state: live streamed items + the "done" beat.
   const [progress, setProgress] = useState({ items: [], typing: '' })
@@ -129,10 +130,11 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
       if (result.blurWarning) {
         setBlurWarning(result.blurWarning)
         setPendingItems(result.items)
+        setPendingSource(result.source || null)
         setShowBlurSheet(true)
         return
       }
-      onListReady(result.items)
+      onListReady(result.items, result.source || null)
       pwa.triggerAfterSuccessfulScan()
     } catch {
       setDoneCount(null)
@@ -143,7 +145,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
   const proceedWithPending = () => {
     setShowBlurSheet(false)
     if (pendingItems) {
-      onListReady(pendingItems)
+      onListReady(pendingItems, pendingSource)
       pwa.triggerAfterSuccessfulScan()
     }
     setPendingItems(null)

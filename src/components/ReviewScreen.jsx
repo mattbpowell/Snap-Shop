@@ -8,8 +8,10 @@ import { useDockCollapsed } from '../hooks/useDockCollapsed.js'
 import { useClaude } from '../hooks/useClaude.js'
 import { printList } from '../utils/printList.js'
 import { FlaggedItemsSection, isAutoFlagNote } from './FlaggedItemsSection.jsx'
+import { SnapCoverageCard } from './SnapCoverage.jsx'
+import { categorizeItem } from '../utils/categorizer.js'
 
-export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard }) {
+export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard, onCoverageStatus }) {
   const { suggestExpansions } = useClaude()
   const dockCollapsed = useDockCollapsed()
   const [newCategory, setNewCategory] = useState('')
@@ -146,6 +148,14 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
         </div>
       </header>
 
+      {list.source?.lines?.length > 0 && onCoverageStatus && (
+        <SnapCoverageCard
+          source={list.source}
+          onAddLine={(text) => onAddItem(categorizeItem(text), text)}
+          onStatus={onCoverageStatus}
+        />
+      )}
+
       <FlaggedItemsSection
         items={flaggedItems}
         onResolve={handleResolveFlagged}
@@ -172,6 +182,7 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
             mode="review"
             isDropTarget={overCategory === g.name && draggedItem?.category !== g.name}
             onRename={(id, next) => onRename(id, { name: next })}
+            onSetQuantity={(id, quantity) => onRename(id, { quantity })}
             onDelete={onDelete}
             onAddItem={(name) => onAddItem(g.name, name)}
             onSuggest={handleSuggest}
@@ -208,7 +219,7 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
           <select
             value={newCategory}
             onChange={e => setNewCategory(e.target.value)}
-            className="input-base py-1.5 text-sm"
+            className="input-base py-2"
           >
             <option value="">Add a category…</option>
             {missingCategories.map(c => (

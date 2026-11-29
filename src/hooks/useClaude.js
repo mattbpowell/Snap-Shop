@@ -8,6 +8,7 @@ import { normalizeItemName } from '../utils/canonicalNames.js'
 import { markDuplicates } from '../utils/duplicates.js'
 import { canRecognizeTextOnDevice, recognizeTextOnDevice } from '../lib/platform.js'
 import { filterOcrLines } from '../utils/ocrFilter.js'
+import { buildCoverage } from '../utils/coverage.js'
 import {
   checkAppleIntelligence,
   parseOcrLines,
@@ -608,6 +609,7 @@ export function useClaude() {
         // variants under iOS WebKit, so we wrap it in a 10s timeout and
         // fall back to the raw blob if it doesn't complete in time.
         let base64
+        let mime = 'image/webp'
         try {
           const preprocessed = await Promise.race([
             preprocessImageForVision(file),
@@ -619,9 +621,11 @@ export function useClaude() {
             blurWarning = 'Image may be blurry — results might be incomplete. Try a clearer photo.'
           }
           base64 = await blobToBase64(preprocessed.blob)
+          mime = preprocessed.blob?.type || mime
         } catch (e) {
           console.log('[parseList] preprocess failed, using raw blob:', e?.message)
           base64 = await blobToBase64(file)
+          mime = file.type || 'image/jpeg'
         }
 
         // ── Native iOS: Apple Vision OCR → optional Apple Foundation Models
@@ -630,6 +634,22 @@ export function useClaude() {
         // Intelligence enabled); on older hardware we skip it and fall back
         // to raw OCR + the heuristic noise filter.
         if (canRecognizeTextOnDevice()) {
+          // Vision OCR runs IN PARALLEL with the model (~1 s). It powers the
+          // "From your snap" coverage check — every line of text on the
+          // photo, matched against the final list, so the user can see what
+          // was skipped — and is the input for the OCR fallback path below.
+          const ocrPromise = recognizeTextOnDevice(base64).catch(e => {
+            console.log('[parseList] Vision OCR failed:', e?.message)
+            return []
+          })
+          const withSource = async (items) => {
+            const lines = buildCoverage(await ocrPromise, items)
+            // Keep the (already downsized) photo with the list for the
+            // "View on photo" overlay — skip it if preprocessing fell back
+            // to a huge original.
+            const image = base64.length < 1_500_000 ? `data:${mime};base64,${base64}` : null
+            return { image, lines }
+          }
           const aiCheck = await checkAppleIntelligence()
 
           // iOS 27+: hand the photo to the model directly — no OCR step. The
@@ -665,7 +685,7 @@ export function useClaude() {
                     checked: false,
                   }
                 })
-                return { ok: true, items: markDuplicates(items), blurWarning }
+                return { ok: true, items: markDuplicates(items), blurWarning, source: await withSource(items) }
               }
               // empty → fall through to the OCR path below
             } catch (e) {
@@ -676,7 +696,7 @@ export function useClaude() {
           // iOS 26 path (or image parse fell through): Vision OCR → noise
           // filter → Foundation Models cleanup → deterministic categorize.
           setStatus('Finding the handwriting…')
-          const ocrLines = await recognizeTextOnDevice(base64)
+          const ocrLines = await ocrPromise
           const filtered = filterOcrLines(ocrLines)
           if (filtered.length === 0) {
             throw new Error('No text recognized in image. Try a clearer photo.')
@@ -710,7 +730,7 @@ export function useClaude() {
                     checked: false,
                   }
                 })
-                return { ok: true, items: markDuplicates(items), blurWarning }
+                return { ok: true, items: markDuplicates(items), blurWarning, source: await withSource(items) }
               }
               console.log(
                 `[parseList] AppleLLM returned ${parsed.length}/${filtered.length} items — ` +
@@ -744,7 +764,7 @@ export function useClaude() {
           if (items.length === 0) {
             throw new Error('No grocery items found. Try a clearer photo.')
           }
-          return { ok: true, items: markDuplicates(items), blurWarning }
+          return { ok: true, items: markDuplicates(items), blurWarning, source: await withSource(items) }
         }
 
         if (PROVIDER === 'anthropic') {

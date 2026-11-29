@@ -2,10 +2,18 @@ import { useCallback, useEffect, useState } from 'react'
 import { genId } from '../utils/parseResponse.js'
 import { normalizeCategory } from '../utils/categories.js'
 import { toTitleCase } from '../utils/titleCase.js'
+import { extractQuantity } from '../utils/quantity.js'
 
 // Every name that enters the list goes through Title Case — scans, typed
 // lists, ✨ suggestions, manual edits, and lists restored from storage.
-const withCleanName = (item) => ({ ...item, name: toTitleCase(item.name) })
+const withCleanName = (item) => {
+  // Pull a written amount out of the name ("2 lbs ground beef") into the
+  // quantity field, unless the item already has one.
+  const { name, quantity } = item.quantity
+    ? { name: item.name, quantity: item.quantity }
+    : extractQuantity(item.name)
+  return { ...item, name: toTitleCase(name), quantity: quantity ?? null }
+}
 
 const ACTIVE_KEY = 'sas.activeList.v1'
 const HISTORY_KEY = 'sas.history.v1'
@@ -40,7 +48,18 @@ export function useList() {
 
   useEffect(() => {
     if (list) {
-      localStorage.setItem(ACTIVE_KEY, JSON.stringify(list))
+      try {
+        localStorage.setItem(ACTIVE_KEY, JSON.stringify(list))
+      } catch {
+        // Storage full (the snap photo is the big part) — keep the list and
+        // its coverage lines, drop just the image.
+        try {
+          const slim = list.source?.image
+            ? { ...list, source: { ...list.source, image: null } }
+            : list
+          localStorage.setItem(ACTIVE_KEY, JSON.stringify(slim))
+        } catch {}
+      }
     } else {
       localStorage.removeItem(ACTIVE_KEY)
     }
@@ -50,12 +69,15 @@ export function useList() {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(history))
   }, [history])
 
-  const startList = useCallback((items) => {
+  // `source` (optional): { image: dataURL|null, lines: [...] } — the snap
+  // and its OCR coverage, for the "From your snap" check.
+  const startList = useCallback((items, source = null) => {
     const safeItems = items.map(i => withCleanName({ ...i, checked: Boolean(i.checked) }))
     const newList = {
       id: genId(),
       createdAt: Date.now(),
-      items: safeItems
+      items: safeItems,
+      ...(source?.lines?.length ? { source } : {})
     }
     setList(newList)
     return newList
@@ -87,7 +109,7 @@ export function useList() {
     if (!trimmed) return
     const item = {
       id: genId(),
-      name: toTitleCase(trimmed),
+      name: trimmed,
       original: typeof extras.original === 'string' ? extras.original : trimmed,
       category: normalizeCategory(category),
       quantity: extras.quantity ?? null,
@@ -95,9 +117,10 @@ export function useList() {
       flagged: Boolean(extras.flagged),
       checked: false
     }
+    const clean = withCleanName(item)
     setList(prev => {
-      if (!prev) return { id: genId(), createdAt: Date.now(), items: [item] }
-      return { ...prev, items: [...prev.items, item] }
+      if (!prev) return { id: genId(), createdAt: Date.now(), items: [clean] }
+      return { ...prev, items: [...prev.items, clean] }
     })
   }, [])
 
@@ -134,6 +157,20 @@ export function useList() {
 
   const discardList = useCallback(() => setList(null), [])
 
+  // Mark a snap line 'added' / 'dismissed' (or back to 'skipped').
+  const setCoverageStatus = useCallback((lineId, status) => {
+    setList(prev => {
+      if (!prev?.source?.lines) return prev
+      return {
+        ...prev,
+        source: {
+          ...prev.source,
+          lines: prev.source.lines.map(l => (l.id === lineId ? { ...l, status } : l))
+        }
+      }
+    })
+  }, [])
+
   return {
     list,
     history,
@@ -144,6 +181,7 @@ export function useList() {
     toggleChecked,
     clearChecked,
     archiveAndReset,
-    discardList
+    discardList,
+    setCoverageStatus
   }
 }

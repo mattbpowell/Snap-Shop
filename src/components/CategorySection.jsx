@@ -17,6 +17,7 @@ export function CategorySection({
   onAddItems,
   onReplaceItems,
   onNestItems,
+  onSetQuantity,
   RowComponent,
   index = 0,
 }) {
@@ -139,6 +140,7 @@ export function CategorySection({
               onAddItems={onAddItems}
               onReplaceItems={onReplaceItems}
               onNestItems={onNestItems}
+              onSetQuantity={onSetQuantity ? (q) => onSetQuantity(item.id, q) : undefined}
             />
           ))}
           {mode === 'review' && sorted.length > 0 && (
@@ -154,7 +156,7 @@ export function CategorySection({
                   }}
                   onBlur={commitAdd}
                   placeholder={`Add to ${name}`}
-                  className="input-base py-1.5 text-sm"
+                  className="input-base py-2"
                 />
               ) : (
                 <button

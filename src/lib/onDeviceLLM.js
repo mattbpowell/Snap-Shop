@@ -73,6 +73,10 @@ export async function checkAppleIntelligence() {
 // word that makes no sense on a shopping list ("Italian" → "Halitosis").
 const STAY_ON_TOPIC = `STAY ON TOPIC: this is a shopping list. Every entry you output must be something a person buys in a grocery, household, or drugstore aisle. When a word is misspelled or hard to read, pick the most common store product that fits the letters AND fits the rest of the list (seasonings near other seasonings, produce near produce). A correction that produces a non-product — a medical condition, body part, emotion, abstract concept, or anything nobody would put on a shopping list (e.g. "Halitosis Seasoning") — is a misreading; use the obvious grocery reading instead ("Italian Seasoning"). If no grocery reading fits, keep the text as written and set needsClarification=true.`
 
+// Quantities: keep what was written, never invent. The app splits a leading
+// amount ("2 lb Ground Beef") into its own quantity field.
+const KEEP_QUANTITIES = `QUANTITIES: if an amount or size is written next to an item (e.g. "2 lb", "x3", "1 dozen", "3 cans"), keep it at the START of that item's name exactly as written (e.g. "2 lb Ground Beef"). Never invent or guess quantities that are not written.`
+
 const IMAGE_INSTRUCTIONS = `You read a photo of a shopping list or meal plan (handwritten on paper or a whiteboard, printed, or a screenshot) and produce the full shopping list.
 
 Look at the image directly.
@@ -90,7 +94,9 @@ Each output must be a real, concrete shoppable product with its correct store se
 
 Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or hard-to-read handwriting you guessed at. Set it false for clear items and for ingredients you generated for a dish.
 
-${STAY_ON_TOPIC}`
+${STAY_ON_TOPIC}
+
+${KEEP_QUANTITIES}`
 
 /**
  * iOS 27+ only: hand the photo to the on-device model directly (no OCR).
@@ -191,7 +197,9 @@ Distinguish a lone abstract word (drop it) from a real product that happens to c
 
 Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or a low-confidence reading. Set it false for clear, unambiguous items.
 
-${STAY_ON_TOPIC}`
+${STAY_ON_TOPIC}
+
+${KEEP_QUANTITIES}`
 
 /**
  * Clean an array of raw OCR strings into structured grocery items.
@@ -221,7 +229,9 @@ Produce the full shopping list:
 
 Each item must be a real, concrete, shoppable product. Assign every item its correct store section. Do not pad with items unrelated to what the user wrote.
 
-${STAY_ON_TOPIC}`
+${STAY_ON_TOPIC}
+
+${KEEP_QUANTITIES}`
 
 /**
  * Parse free-form typed text into structured items with optional dish nesting.

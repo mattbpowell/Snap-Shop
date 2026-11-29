@@ -3,6 +3,7 @@ import { useDraggable } from '@dnd-kit/core'
 import { CheckIcon, FlagIcon, GripIcon, SparkleFilledIcon, XIcon } from './icons.jsx'
 import { SuggestionsPanel } from './SuggestionsPanel.jsx'
 import { isAutoFlagNote } from './FlaggedItemsSection.jsx'
+import { QuantitySheet } from './QuantitySheet.jsx'
 
 export function ItemRow({
   item,
@@ -14,8 +15,10 @@ export function ItemRow({
   onAddItems,
   onReplaceItems,
   onNestItems,
+  onSetQuantity,
 }) {
   const [isEditing, setIsEditing] = useState(false)
+  const [showQty, setShowQty] = useState(false)
   const [draft, setDraft] = useState(item.name)
   const [showSuggest, setShowSuggest] = useState(false)
   const inputRef = useRef(null)
@@ -84,9 +87,6 @@ export function ItemRow({
                 <div className="text-[15px] font-medium text-ink-950 truncate flex items-center gap-1.5">
                   {item.flagged && <FlagIcon size={13} className="text-amber-600 flex-none" />}
                   <span className="truncate">{item.name}</span>
-                  {item.quantity && (
-                    <span className="ml-1 text-sm text-ink-400 font-normal">{item.quantity}</span>
-                  )}
                 </div>
                 {item.note && !isAutoFlagNote(item.note) && (
                   <div className="mt-0.5 text-xs text-ink-400 truncate">{item.note}</div>
@@ -94,6 +94,20 @@ export function ItemRow({
               </button>
             )}
           </div>
+
+          {onSetQuantity && !isEditing && (
+            <button
+              type="button"
+              onClick={() => setShowQty(true)}
+              aria-label={item.quantity ? `Quantity ${item.quantity}, change` : `Add quantity for ${item.name}`}
+              className={
+                'flex-none h-8 px-2.5 rounded-full text-xs font-semibold tabular-nums transition active:scale-90 ' +
+                (item.quantity ? 'bg-ink-950 text-white' : 'text-ink-300 border border-dashed border-ink-200')
+              }
+            >
+              {item.quantity || '+ qty'}
+            </button>
+          )}
 
           {canSuggest && (
             <button
@@ -123,6 +137,15 @@ export function ItemRow({
             <XIcon size={16} />
           </button>
         </div>
+
+        {showQty && (
+          <QuantitySheet
+            itemName={item.name}
+            quantity={item.quantity}
+            onSave={q => onSetQuantity?.(q)}
+            onClose={() => setShowQty(false)}
+          />
+        )}
 
         {showSuggest && canSuggest && (
           <SuggestionsPanel

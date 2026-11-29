@@ -23,6 +23,14 @@ button {
   touch-action: manipulation;
 }
 
+/* iOS zooms in on any focused field under 16px and never zooms back out.
+   Keep every text control at >= 16px (the viewport also pins scale to 1). */
+input,
+textarea,
+select {
+  font-size: max(16px, 1em);
+}
+
 @layer components {
   .btn {
     @apply inline-flex items-center justify-center gap-2 font-semibold transition duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
