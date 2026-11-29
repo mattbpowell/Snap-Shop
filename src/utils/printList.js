@@ -212,15 +212,24 @@ export function printList(list, opts = {}) {
 </body>
 </html>`
 
-  // Native app: window.open/print are no-ops in WKWebView — use the iOS
-  // print sheet (AirPrint + Save as PDF) via the NativePrint plugin.
+  // Native app: window.print() is a no-op in WKWebView, and UIKit's HTML
+  // print formatters paginate badly. The NativePrint plugin draws the list
+  // into a PDF itself (exact margins and column/page breaks) and opens the
+  // iOS print sheet.
   if (isNative()) {
-    // Margins come from the native print formatter (inside the printer's
-    // safe area), so drop the page's own padding to avoid doubling it.
-    const nativeHtml = html
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace('padding: 24px;', 'padding: 0;')
-    NativePrint.printHTML({ html: nativeHtml, jobName: title }).catch(e => {
+    NativePrint.printList({
+      title,
+      subtitle: `${date} · ${visibleItemCount} item${visibleItemCount === 1 ? '' : 's'}`,
+      groups: groups.map(g => ({
+        name: g.name,
+        items: g.items.map(i => ({
+          name: i.name,
+          quantity: i.quantity || '',
+          note: i.note && !/^double-check/i.test(i.note) ? i.note : '',
+          checked: Boolean(i.checked),
+        })),
+      })),
+    }).catch(e => {
       console.log('[printList] native print failed:', e?.message || e)
     })
     return true
