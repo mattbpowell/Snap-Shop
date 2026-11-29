@@ -11,7 +11,6 @@ import {
   UploadIcon,
   ChevronRightIcon,
   ClockIcon,
-  LogoMark,
   SparkleFilledIcon,
   XIcon
 } from './icons.jsx'
@@ -173,9 +172,8 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     >
       {/* Brand bar */}
       <header className="flex items-center gap-2.5 animate-fade-up">
-        <span className="inline-flex w-9 h-9 rounded-xl bg-ink-950 text-white items-center justify-center shadow-lift">
-          <LogoMark size={20} strokeWidth={1.9} />
-        </span>
+        {/* Same Liquid Glass render as the home-screen app icon */}
+        <img src="/app-icon.png" alt="" width="36" height="36" className="w-9 h-9 drop-shadow-[0_4px_10px_rgba(236,72,153,0.25)]" />
         <span className="display text-[17px] font-bold text-ink-950">Snap &amp; Shop</span>
       </header>
 

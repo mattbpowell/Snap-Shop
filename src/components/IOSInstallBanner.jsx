@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LogoMark, XIcon } from './icons.jsx'
+import { XIcon } from './icons.jsx'
 
 /**
  * Bottom-sheet banner that walks iOS Safari users through Add-to-Home-Screen.
@@ -43,9 +43,7 @@ export function IOSInstallBanner({ onDismiss }) {
         </button>
 
         <div className="flex items-start gap-3 mb-5">
-          <span className="flex-none w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-soft">
-            <LogoMark size={26} strokeWidth={1.8} />
-          </span>
+          <img src="/app-icon.png" alt="" width="48" height="48" className="flex-none w-12 h-12" />
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-ink-900 leading-tight tracking-tight">
               Add Snap & Shop to your Home Screen
