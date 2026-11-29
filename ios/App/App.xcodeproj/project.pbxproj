@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0D4558D13EC84E06E23AABDE /* VisionOCRPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0457046BC806250D58CC4C6A /* VisionOCRPlugin.swift */; };
+		15034E292B1FF27CDDB11847 /* ShopTogetherPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE21D77B6EDCB89858F3BE2 /* ShopTogetherPlugin.swift */; };
 		186EC5BAE383FC316A975273 /* NativePrintPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9519ABBE605D5DC2F01F4DF /* NativePrintPlugin.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		311EE947E504CD044A86C12B /* SystemAppearancePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F53455979E127E6213A8D9 /* SystemAppearancePlugin.swift */; };
@@ -26,6 +27,7 @@
 
 /* Begin PBXFileReference section */
 		0457046BC806250D58CC4C6A /* VisionOCRPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VisionOCRPlugin.swift; sourceTree = "<group>"; };
+		0DE21D77B6EDCB89858F3BE2 /* ShopTogetherPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopTogetherPlugin.swift; sourceTree = "<group>"; };
 		2C53159780C49C18D5383B6E /* AppleLLMPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleLLMPlugin.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		4F85DC7A24E285A040153B8E /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -84,6 +86,15 @@
 			path = AppleLLM;
 			sourceTree = "<group>";
 		};
+		4261CB8532DB498F61FD5C5B /* ShopTogether */ = {
+			isa = PBXGroup;
+			children = (
+				0DE21D77B6EDCB89858F3BE2 /* ShopTogetherPlugin.swift */,
+			);
+			name = ShopTogether;
+			path = ShopTogether;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
@@ -129,6 +140,7 @@
 				AFE7C8482BBE942CBD4F04CC /* NativePrint */,
 				09947ADD86E3C8ABC22D4EED /* SystemAppearance */,
 				D3C44E4D1716231A5455F956 /* NativeDock */,
+				4261CB8532DB498F61FD5C5B /* ShopTogether */,
 			);
 			path = Plugins;
 			sourceTree = "<group>";
@@ -289,6 +301,7 @@
 				186EC5BAE383FC316A975273 /* NativePrintPlugin.swift in Sources */,
 				311EE947E504CD044A86C12B /* SystemAppearancePlugin.swift in Sources */,
 				8B292A3F57A238FB5DD1DF80 /* NativeDockPlugin.swift in Sources */,
+				15034E292B1FF27CDDB11847 /* ShopTogetherPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -19,7 +19,12 @@ const MIN_TRACK_PX = 8
 const SPRING_MS = 200
 const HAPTIC_MS = 15
 
-export function SwipeableListItem({ item, onToggle }) {
+// `decor` (Shop together): { owner: { mine, name, color } | null,
+//                           checkedBy: { name, color } | null }
+export function SwipeableListItem({ item, onToggle, decor }) {
+  const owner = decor?.owner || null
+  const checkedBy = item.checked ? decor?.checkedBy || null : null
+  const partnerHalf = owner && !owner.mine
   const rowRef = useRef(null)
   const startX = useRef(0)
   const startY = useRef(0)
@@ -168,10 +173,19 @@ export function SwipeableListItem({ item, onToggle }) {
         className={
           'relative w-full flex items-center gap-3 px-4 min-h-[60px] text-left ' +
           (item.checked ? 'bg-paper/60' : 'bg-white active:bg-ink-50') +
+          (partnerHalf && !item.checked ? ' opacity-60' : '') +
           ' select-none'
         }
         style={rowStyle}
       >
+        {/* Split mode: a color bar marks whose half of the aisle this is. */}
+        {owner && (
+          <span
+            aria-hidden
+            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full"
+            style={{ background: owner.color, opacity: owner.mine ? 1 : 0.5 }}
+          />
+        )}
         <span
           key={item.checked ? 'on' : 'off'}
           className={
@@ -207,6 +221,11 @@ export function SwipeableListItem({ item, onToggle }) {
               </span>
             )}
           </span>
+          {(checkedBy || partnerHalf) && (
+            <span className="block mt-0.5 text-[11px] font-semibold truncate" style={{ color: (checkedBy || owner).color }}>
+              {checkedBy ? `✓ ${checkedBy.name}` : `${owner.name}’s half`}
+            </span>
+          )}
           {item.note && !isAutoFlagNote(item.note) && (
             <span
               className={

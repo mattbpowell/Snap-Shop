@@ -5,8 +5,11 @@ import { groupByCategory, CATEGORIES } from '../utils/categories.js'
 import { printList } from '../utils/printList.js'
 import { PrintIcon } from './icons.jsx'
 import { keepScreenAwake } from '../lib/platform.js'
+import { getMe, colorFor } from '../lib/identity.js'
+import { splitAssignments } from '../lib/listSync.js'
+import { Avatar } from './ShopTogetherSheet.jsx'
 
-export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList }) {
+export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList, together, onOpenTogether }) {
   const [showCategoryBreakdown, setShowCategoryBreakdown] = useState(false)
 
   // ── Keep screen awake while shopping ──────────────────────────────────────
@@ -76,6 +79,28 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList 
     [items, presentCategories]
   )
 
+  // ── Shop together: who checked what, and whose half of each aisle ──
+  const me = getMe()
+  const inTrip = together && (together.status === 'connected' || together.status === 'reconnecting')
+  const partner = together?.partner
+  const assignments = useMemo(
+    () => (list.split?.on ? splitAssignments(items, presentCategories) : null),
+    [items, presentCategories, list.split?.on]
+  )
+  const decorate = (item) => {
+    if (!inTrip && !list.split?.on) return null
+    let owner = null
+    if (assignments && partner?.deviceId) {
+      const half = assignments.get(item.id)
+      const ownerId = half === 'top' ? list.split.top : list.split.bottom
+      const mine = ownerId === me.id
+      owner = { mine, name: mine ? 'Your' : (partner.name || 'Partner'), color: colorFor(mine ? me.id : partner.deviceId) }
+    }
+    const by = item.checkedBy
+    const checkedBy = by && by.id !== me.id ? { name: by.name || 'Partner', color: colorFor(by.id) } : null
+    return { owner, checkedBy }
+  }
+
   const categoryStats = useMemo(() => {
     return groups.map(g => ({
       name: g.name,
@@ -88,15 +113,44 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList 
     <div className="flex flex-col bg-paper h-[100dvh] select-none">
 
       {/* Sticky progress header */}
-      <button
-        className="sticky top-0 z-10 w-full glass border-x-0 border-t-0 border-b border-ink-950/[0.06] px-5 text-left"
+      <div
+        className="sticky top-0 z-10 w-full glass border-x-0 border-t-0 border-b border-ink-950/[0.06] px-5"
         style={{
           paddingTop: 'calc(env(safe-area-inset-top, 0px) + 0.9rem)',
           paddingBottom: '0.9rem',
         }}
-        onClick={() => setShowCategoryBreakdown(v => !v)}
-        aria-label="Toggle aisle breakdown"
       >
+        {/* Shop together: status pill when in a trip, else an entry button */}
+        {onOpenTogether && (
+          <button
+            type="button"
+            onClick={onOpenTogether}
+            className={
+              'absolute right-5 h-9 pl-1.5 pr-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition ' +
+              (inTrip ? 'bg-white border border-ink-950/[0.08] text-ink-800' : 'bg-ink-950 text-white pl-3')
+            }
+            style={{ top: 'calc(env(safe-area-inset-top, 0px) + 0.9rem)' }}
+          >
+            {inTrip ? (
+              <>
+                <Avatar name={partner?.name} id={partner?.deviceId} size={26} />
+                <span className={'w-1.5 h-1.5 rounded-full ' + (together.status === 'connected' ? 'bg-brand-500' : 'bg-amber-400 animate-pulse')} />
+                {together.status === 'connected' ? `With ${partner?.name || 'partner'}` : 'Reconnecting…'}
+              </>
+            ) : (
+              <>
+                <PeopleGlyph />
+                Shop together
+              </>
+            )}
+          </button>
+        )}
+        <button
+          type="button"
+          className="w-full text-left"
+          onClick={() => setShowCategoryBreakdown(v => !v)}
+          aria-label="Toggle aisle breakdown"
+        >
         <div className="flex items-end justify-between">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-400">Shopping</div>
@@ -104,7 +158,7 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList 
               {remaining === 0 ? 'All done! 🎉' : <><span className="tabular-nums">{remaining}</span> to go</>}
             </div>
           </div>
-          <span className="mb-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ink-50 text-xs font-semibold text-ink-500">
+          <span className={'mb-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ink-50 text-xs font-semibold text-ink-500' + (onOpenTogether ? ' mt-11' : '')}>
             By aisle
             <span className={'transition-transform ' + (showCategoryBreakdown ? 'rotate-180' : '')}>▾</span>
           </span>
@@ -136,7 +190,8 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList 
             })}
           </div>
         )}
-      </button>
+        </button>
+      </div>
 
       {/* Scrollable grouped list */}
       <div className="flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 pb-32">
@@ -149,6 +204,7 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList 
             mode="store"
             onToggle={handleToggle}
             RowComponent={SwipeableListItem}
+            decorate={decorate}
           />
         ))}
 
@@ -201,5 +257,16 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList 
         </button>
       </div>
     </div>
+  )
+}
+
+function PeopleGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 19c.7-3.2 3.1-5 6-5s5.3 1.8 6 5" />
+      <circle cx="17" cy="9" r="2.4" />
+      <path d="M15.5 14.2c2.6-.4 4.9 1.1 5.5 4.3" />
+    </svg>
   )
 }

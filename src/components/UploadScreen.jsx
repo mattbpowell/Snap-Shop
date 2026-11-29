@@ -19,7 +19,7 @@ import {
 // How long the "Found N items ✓" moment holds before the list appears.
 const DONE_HOLD_MS = 1100
 
-export function UploadScreen({ onListReady, existingList, onResume, history, scanTrigger = 0 }) {
+export function UploadScreen({ onListReady, existingList, onResume, history, scanTrigger = 0, onJoinTrip }) {
   const {
     loading,
     status,
@@ -208,6 +208,22 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
             </span>
           </span>
           <ChevronRightIcon className="text-ink-400 transition group-hover:translate-x-0.5" size={18} />
+        </button>
+      )}
+
+      {onJoinTrip && (
+        <button
+          type="button"
+          onClick={onJoinTrip}
+          className="w-full mb-5 flex items-center gap-3 px-3.5 py-3 rounded-3xl bg-white/70 border border-dashed border-ink-950/15 text-left active:scale-[0.99] transition"
+        >
+          <span className="flex-none w-10 h-10 rounded-2xl bg-ink-950 text-white flex items-center justify-center" aria-hidden>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3 19c.7-3.2 3.1-5 6-5s5.3 1.8 6 5" /><circle cx="17" cy="9" r="2.4" /><path d="M15.5 14.2c2.6-.4 4.9 1.1 5.5 4.3" /></svg>
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold text-ink-950">Shopping with someone?</span>
+            <span className="block text-xs text-ink-400">Join their trip — check-offs sync between your phones</span>
+          </span>
         </button>
       )}
 

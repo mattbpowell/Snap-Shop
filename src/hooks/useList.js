@@ -1,8 +1,16 @@
+import { storageKey } from '../lib/devProfile.js'
 import { useCallback, useEffect, useState } from 'react'
 import { genId } from '../utils/parseResponse.js'
 import { normalizeCategory } from '../utils/categories.js'
 import { toTitleCase } from '../utils/titleCase.js'
 import { extractQuantity } from '../utils/quantity.js'
+import { getMe } from '../lib/identity.js'
+import { mergeLists } from '../lib/listSync.js'
+
+// Every change is stamped with when + which phone made it, so Shop together
+// can merge two phones' lists item by item (see src/lib/listSync.js).
+const stamp = (item) => ({ ...item, updatedAt: Date.now(), updatedBy: getMe().id })
+const tombstone = (id) => ({ id, at: Date.now() })
 
 // Every name that enters the list goes through Title Case — scans, typed
 // lists, ✨ suggestions, manual edits, and lists restored from storage.
@@ -15,8 +23,8 @@ const withCleanName = (item) => {
   return { ...item, name: toTitleCase(name), quantity: quantity ?? null }
 }
 
-const ACTIVE_KEY = 'sas.activeList.v1'
-const HISTORY_KEY = 'sas.history.v1'
+const ACTIVE_KEY = storageKey('sas.activeList.v1')
+const HISTORY_KEY = storageKey('sas.history.v1')
 const HISTORY_LIMIT = 5
 
 function loadActive() {
@@ -72,7 +80,7 @@ export function useList() {
   // `source` (optional): { image: dataURL|null, lines: [...] } — the snap
   // and its OCR coverage, for the "From your snap" check.
   const startList = useCallback((items, source = null) => {
-    const safeItems = items.map(i => withCleanName({ ...i, checked: Boolean(i.checked) }))
+    const safeItems = items.map(i => stamp(withCleanName({ ...i, checked: Boolean(i.checked) })))
     const newList = {
       id: genId(),
       createdAt: Date.now(),
@@ -91,7 +99,7 @@ export function useList() {
         items: prev.items.map(it => {
           if (it.id !== id) return it
           const next = { ...it, ...patch }
-          return typeof patch?.name === 'string' ? withCleanName(next) : next
+          return stamp(typeof patch?.name === 'string' ? withCleanName(next) : next)
         })
       }
     })
@@ -100,7 +108,11 @@ export function useList() {
   const deleteItem = useCallback((id) => {
     setList(prev => {
       if (!prev) return prev
-      return { ...prev, items: prev.items.filter(it => it.id !== id) }
+      return {
+        ...prev,
+        items: prev.items.filter(it => it.id !== id),
+        tombstones: [...(prev.tombstones || []), tombstone(id)]
+      }
     })
   }, [])
 
@@ -117,7 +129,7 @@ export function useList() {
       flagged: Boolean(extras.flagged),
       checked: false
     }
-    const clean = withCleanName(item)
+    const clean = stamp(withCleanName(item))
     setList(prev => {
       if (!prev) return { id: genId(), createdAt: Date.now(), items: [clean] }
       return { ...prev, items: [...prev.items, clean] }
@@ -129,7 +141,12 @@ export function useList() {
       if (!prev) return prev
       return {
         ...prev,
-        items: prev.items.map(it => (it.id === id ? { ...it, checked: !it.checked } : it))
+        items: prev.items.map(it => {
+          if (it.id !== id) return it
+          const me = getMe()
+          const checked = !it.checked
+          return stamp({ ...it, checked, checkedBy: checked ? { id: me.id, name: me.name } : null })
+        })
       }
     })
   }, [])
@@ -137,7 +154,11 @@ export function useList() {
   const clearChecked = useCallback(() => {
     setList(prev => {
       if (!prev) return prev
-      return { ...prev, items: prev.items.filter(it => !it.checked) }
+      return {
+        ...prev,
+        items: prev.items.filter(it => !it.checked),
+        tombstones: [...(prev.tombstones || []), ...prev.items.filter(it => it.checked).map(it => tombstone(it.id))]
+      }
     })
   }, [])
 
@@ -171,9 +192,40 @@ export function useList() {
     })
   }, [])
 
+  // ── Shop together ────────────────────────────────────────────────────
+  // Merge the other phone's copy of the SAME list (item-level LWW).
+  const mergeRemote = useCallback((remote) => {
+    setList(prev => {
+      if (!prev || prev.id !== remote?.id) return prev
+      const merged = mergeLists(prev, remote)
+      // Keep our local-only snap photo/coverage.
+      return prev.source ? { ...merged, source: prev.source } : merged
+    })
+  }, [])
+
+  // Joining someone's trip: their list becomes this phone's list (ours, if
+  // different and non-empty, goes to history first).
+  const adoptList = useCallback((remote) => {
+    setList(prev => {
+      if (prev && prev.id === remote.id) return mergeLists(prev, remote)
+      if (prev && prev.items.length) {
+        setHistory(h => [{ id: prev.id, date: prev.createdAt || Date.now(), count: prev.items.length }, ...h].slice(0, HISTORY_LIMIT))
+      }
+      return remote
+    })
+  }, [])
+
+  // Split mode: { on, top: deviceId, bottom: deviceId }.
+  const setSplit = useCallback((split) => {
+    setList(prev => (prev ? { ...prev, split: { ...split, at: Date.now() } } : prev))
+  }, [])
+
   return {
     list,
     history,
+    mergeRemote,
+    adoptList,
+    setSplit,
     startList,
     updateItem,
     deleteItem,

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Snap &amp; Shop</string>
+	<string>Snap &amp; Shop</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,6 +22,38 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_snapshop._tcp</string>
+		<string>_snapshop._udp</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Snap &amp; Shop uses the camera to read handwritten shopping lists.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Snap &amp; Shop connects to a nearby phone so you can shop the same list together in real time.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Snap &amp; Shop saves your photos when you choose to keep them.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Snap &amp; Shop reads photos of your shopping lists from the photo library.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -45,30 +77,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>UIApplicationSceneManifest</key>
-	<dict>
-		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
-		<key>UISceneConfigurations</key>
-		<dict>
-			<key>UIWindowSceneSessionRoleApplication</key>
-			<array>
-				<dict>
-					<key>UISceneConfigurationName</key>
-					<string>Default Configuration</string>
-					<key>UISceneDelegateClassName</key>
-					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
-					<key>UISceneStoryboardFile</key>
-					<string>Main</string>
-				</dict>
-			</array>
-		</dict>
-	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Snap &amp; Shop uses the camera to read handwritten shopping lists.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Snap &amp; Shop reads photos of your shopping lists from the photo library.</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Snap &amp; Shop saves your photos when you choose to keep them.</string>
 </dict>
 </plist>

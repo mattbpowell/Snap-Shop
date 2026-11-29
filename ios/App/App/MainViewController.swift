@@ -15,5 +15,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(NativePrintPlugin())
         bridge?.registerPluginInstance(SystemAppearancePlugin())
         bridge?.registerPluginInstance(NativeDockPlugin())
+        bridge?.registerPluginInstance(ShopTogetherPlugin())
     }
 }

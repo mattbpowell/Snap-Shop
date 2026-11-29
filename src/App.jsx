@@ -4,6 +4,8 @@ import { ReviewScreen } from './components/ReviewScreen.jsx'
 import { InStoreMode } from './components/InStoreMode.jsx'
 import { BottomNav } from './components/BottomNav.jsx'
 import { useList } from './hooks/useList.js'
+import { useShopTogether } from './hooks/useShopTogether.js'
+import { ShopTogetherSheet, JoinRequestPrompt } from './components/ShopTogetherSheet.jsx'
 
 export default function App() {
   const {
@@ -17,7 +19,10 @@ export default function App() {
     clearChecked,
     archiveAndReset,
     discardList,
-    setCoverageStatus
+    setCoverageStatus,
+    mergeRemote,
+    adoptList,
+    setSplit
   } = useList()
 
   const [screen, setScreen] = useState('upload')
@@ -25,6 +30,38 @@ export default function App() {
   // opens the camera/photo picker when it changes. Lets the bottom-bar Scan
   // button act as a one-tap capture entry point.
   const [scanTrigger, setScanTrigger] = useState(0)
+
+  // Shop together: null | 'menu' | 'join' (sheet open on the join flow)
+  const [togetherSheet, setTogetherSheet] = useState(null)
+  const together = useShopTogether({
+    list,
+    mergeRemote,
+    adoptList,
+    onJoined: () => {
+      setTogetherSheet(null)
+      setScreen('store')
+    },
+  })
+  const openTogether = (mode = 'menu') => {
+    setTogetherSheet(mode)
+    if (mode === 'join' && together.status === 'idle') together.browse()
+  }
+  const overlays = (
+    <>
+      {togetherSheet && (
+        <ShopTogetherSheet
+          together={together}
+          list={list}
+          startMode={togetherSheet}
+          onSetSplit={setSplit}
+          onClose={() => setTogetherSheet(null)}
+        />
+      )}
+      {together.request && (
+        <JoinRequestPrompt request={together.request} onAllow={together.accept} onDecline={together.decline} />
+      )}
+    </>
+  )
 
   useEffect(() => {
     if (screen === 'upload' && list && list.items.length) return
@@ -74,8 +111,10 @@ export default function App() {
           onResume={handleResume}
           history={history}
           scanTrigger={scanTrigger}
+          onJoinTrip={() => openTogether('join')}
         />
         <BottomNav screen="upload" list={list} onNavigate={handleNavigate} />
+        {overlays}
       </>
     )
   }
@@ -93,17 +132,23 @@ export default function App() {
           onCoverageStatus={setCoverageStatus}
         />
         <BottomNav screen="review" list={list} onNavigate={handleNavigate} />
+        {overlays}
       </>
     )
   }
 
   return (
-    <InStoreMode
-      list={list}
-      onBack={handleBack}
-      onToggle={toggleChecked}
-      onClearChecked={clearChecked}
-      onNewList={handleNewList}
-    />
+    <>
+      <InStoreMode
+        list={list}
+        onBack={handleBack}
+        onToggle={toggleChecked}
+        onClearChecked={clearChecked}
+        onNewList={handleNewList}
+        together={together}
+        onOpenTogether={() => openTogether('menu')}
+      />
+      {overlays}
+    </>
   )
 }

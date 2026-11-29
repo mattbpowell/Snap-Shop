@@ -20,6 +20,7 @@ export function CategorySection({
   onSetQuantity,
   RowComponent,
   index = 0,
+  decorate,
 }) {
   const st = categoryStyle(name)
   const Row = RowComponent || ItemRow
@@ -133,6 +134,7 @@ export function CategorySection({
               key={item.id}
               item={item}
               mode={mode}
+              decor={decorate?.(item)}
               onToggle={() => onToggle?.(item.id)}
               onRename={(next) => onRename?.(item.id, next)}
               onDelete={() => onDelete?.(item.id)}
