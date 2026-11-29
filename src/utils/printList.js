@@ -162,7 +162,8 @@ export function printList(list, opts = {}) {
   li.done .box { background: #111; }
   li.done .name, li.done .qty { text-decoration: line-through; color: #888; }
   .text { flex: 1; min-width: 0; }
-  .name { color: #111; }
+  .name { color: #111; overflow-wrap: anywhere; }
+  .note { overflow-wrap: anywhere; }
   .qty {
     margin-left: 4pt;
     color: #555;
@@ -214,7 +215,11 @@ export function printList(list, opts = {}) {
   // Native app: window.open/print are no-ops in WKWebView — use the iOS
   // print sheet (AirPrint + Save as PDF) via the NativePrint plugin.
   if (isNative()) {
-    const nativeHtml = html.replace(/<script[\s\S]*?<\/script>/gi, '')
+    // Margins come from the native print formatter (inside the printer's
+    // safe area), so drop the page's own padding to avoid doubling it.
+    const nativeHtml = html
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace('padding: 24px;', 'padding: 0;')
     NativePrint.printHTML({ html: nativeHtml, jobName: title }).catch(e => {
       console.log('[printList] native print failed:', e?.message || e)
     })
