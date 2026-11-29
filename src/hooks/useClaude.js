@@ -8,7 +8,7 @@ import { normalizeItemName } from '../utils/canonicalNames.js'
 import { markDuplicates } from '../utils/duplicates.js'
 import { canRecognizeTextOnDevice, recognizeTextOnDevice } from '../lib/platform.js'
 import { filterOcrLines } from '../utils/ocrFilter.js'
-import { buildCoverage, findUnsupportedItems } from '../utils/coverage.js'
+import { buildCoverage, findUnsupportedItems, recoverItems } from '../utils/coverage.js'
 import { refineParsedItems } from '../utils/productCleanup.js'
 import GROCERY_LEXICON from '../data/groceryLexicon.js'
 import {
@@ -647,13 +647,31 @@ export function useClaude() {
             console.log('[parseList] Vision OCR failed:', e?.message)
             return []
           })
-          const withSource = async (items) => {
-            const lines = buildCoverage(await ocrPromise, items)
-            // Keep the (already downsized) photo with the list for the
-            // "View on photo" overlay — skip it if preprocessing fell back
-            // to a huge original.
+          // Final pass for every photo path: match the list against the
+          // snap's text, AUTO-ADD lines the model skipped that are clearly
+          // products (spelling guesses get flagged), then rebuild coverage
+          // so the "From your snap" card reflects the final list.
+          const finish = async (items) => {
+            const ocr = await ocrPromise
+            const recovered = recoverItems(buildCoverage(ocr, items)).map(r => {
+              const name = normalizeItemName(r.name)
+              return {
+                id: genId(),
+                name,
+                original: r.from,
+                category: categorizeItem(name),
+                quantity: null,
+                note: r.guessed ? `Read “${r.from}” on your snap — check the spelling` : null,
+                flagged: r.guessed,
+                checked: false,
+              }
+            })
+            if (recovered.length) console.log(`[parseList] recovered ${recovered.length} skipped line(s):`, recovered.map(r => r.name))
+            const all = [...items, ...recovered]
+            // Keep the downsized photo with the list for "View on photo"
+            // (skipped if preprocessing fell back to a huge original).
             const image = base64.length < 1_500_000 ? `data:${mime};base64,${base64}` : null
-            return { image, lines }
+            return { items: markDuplicates(all), source: { image, lines: buildCoverage(ocr, all) } }
           }
           const aiCheck = await checkAppleIntelligence()
 
@@ -701,7 +719,7 @@ export function useClaude() {
                     checked: false,
                   }
                 })
-                return { ok: true, items: markDuplicates(items), blurWarning, source: await withSource(items) }
+                return { ok: true, blurWarning, ...(await finish(items)) }
               }
               // empty → fall through to the OCR path below
             } catch (e) {
@@ -746,7 +764,7 @@ export function useClaude() {
                     checked: false,
                   }
                 })
-                return { ok: true, items: markDuplicates(items), blurWarning, source: await withSource(items) }
+                return { ok: true, blurWarning, ...(await finish(items)) }
               }
               console.log(
                 `[parseList] AppleLLM returned ${parsed.length}/${filtered.length} items — ` +
@@ -780,7 +798,7 @@ export function useClaude() {
           if (items.length === 0) {
             throw new Error('No grocery items found. Try a clearer photo.')
           }
-          return { ok: true, items: markDuplicates(items), blurWarning, source: await withSource(items) }
+          return { ok: true, blurWarning, ...(await finish(items)) }
         }
 
         if (PROVIDER === 'anthropic') {
