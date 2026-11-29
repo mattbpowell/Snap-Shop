@@ -6,7 +6,7 @@
  */
 
 // Display order in the picker; first row is the everyday set.
-export const UNITS = ['ea', 'lb', 'oz', 'pkg', 'can', 'bag', 'box', 'bunch', 'dozen', 'bottle', 'jar', 'gal', 'qt', 'L', 'g', 'kg']
+export const UNITS = ['ea', 'lb', 'oz', 'pkg', 'can', 'bag', 'box', 'bunch', 'dozen', 'head', 'bottle', 'jar', 'gal', 'qt', 'L', 'g', 'kg']
 export const COMMON_UNITS = UNITS.slice(0, 8)
 
 // Units where half-steps make sense in the stepper.
@@ -14,6 +14,9 @@ const FRACTIONAL = new Set(['lb', 'oz', 'gal', 'qt', 'L', 'kg', 'g'])
 
 const UNIT_ALIASES = {
   ea: 'ea', each: 'ea', ct: 'ea', count: 'ea', pc: 'ea', pcs: 'ea', piece: 'ea', pieces: 'ea',
+  // Size words the model writes as an amount ("1 Medium") — a count.
+  small: 'ea', medium: 'ea', large: 'ea', whole: 'ea',
+  head: 'head', heads: 'head', clove: 'ea', cloves: 'ea', stalk: 'ea', stalks: 'ea',
   lb: 'lb', lbs: 'lb', pound: 'lb', pounds: 'lb', '#': 'lb',
   oz: 'oz', ounce: 'oz', ounces: 'oz',
   pkg: 'pkg', pkgs: 'pkg', pk: 'pkg', pack: 'pkg', packs: 'pkg', package: 'pkg', packages: 'pkg',
@@ -110,7 +113,9 @@ export function extractQuantity(rawName) {
   // Leading number + unit: "2 lb ground beef", "2lbs beef", "1/2 gal milk"
   if ((m = name.match(new RegExp(`^${NUM}\\s*${UNIT_WORD}\\.?\\s+(?:of\\s+)?(.+)$`)))) {
     const unit = UNIT_ALIASES[m[2].toLowerCase()]
-    if (unit) return { name: m[3].trim(), quantity: formatQuantity(toNumber(m[1]), unit) }
+    // "3 large eggs": the size is part of the product, keep it in the name.
+    const keepSize = /^(small|medium|large|whole)$/i.test(m[2])
+    if (unit) return { name: (keepSize ? `${m[2]} ${m[3]}` : m[3]).trim(), quantity: formatQuantity(toNumber(m[1]), unit) }
   }
   // Trailing number + unit: "ground beef 2 lb", "ground beef - 2lbs"
   if ((m = name.match(new RegExp(`^(.+?)\\s*[-–,:]?\\s+${NUM}\\s*${UNIT_WORD}\\.?$`)))) {

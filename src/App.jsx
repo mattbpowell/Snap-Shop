@@ -74,6 +74,8 @@ export default function App() {
   }
 
   const handleStart = () => setScreen('store')
+  // Home is always one tap away (list editor + shopping headers).
+  const handleHome = () => setScreen('upload')
   const handleBack = () => setScreen('review')
   const handleNewList = () => {
     archiveAndReset()
@@ -130,6 +132,7 @@ export default function App() {
           onStart={handleStart}
           onDiscard={handleDiscard}
           onCoverageStatus={setCoverageStatus}
+          onHome={handleHome}
         />
         <BottomNav screen="review" list={list} onNavigate={handleNavigate} />
         {overlays}
@@ -147,6 +150,7 @@ export default function App() {
         onNewList={handleNewList}
         together={together}
         onOpenTogether={() => openTogether('menu')}
+        onHome={handleHome}
       />
       {overlays}
     </>

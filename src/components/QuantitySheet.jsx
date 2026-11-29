@@ -1,3 +1,4 @@
+import { useKeyboardInset } from '../hooks/useKeyboardInset.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { COMMON_UNITS, UNITS, formatAmount, formatQuantity, parseQuantityString, stepFor } from '../utils/quantity.js'
@@ -10,6 +11,7 @@ import { XIcon } from './icons.jsx'
  */
 export function QuantitySheet({ itemName, quantity, onSave, onClose }) {
   useSuppressDock()
+  const keyboard = useKeyboardInset()
   const initial = parseQuantityString(quantity)
   const [amount, setAmount] = useState(initial.amount ?? 1)
   const [text, setText] = useState(formatAmount(initial.amount ?? 1))
@@ -54,7 +56,11 @@ export function QuantitySheet({ itemName, quantity, onSave, onClose }) {
         aria-modal="true"
         aria-label={`Quantity for ${itemName}`}
         className="fixed bottom-0 left-0 right-0 z-[61] bg-white rounded-t-[28px] shadow-lift px-5 pt-3 outline-none animate-fade-up"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}
+        style={{
+          bottom: keyboard,
+          paddingBottom: keyboard ? '1rem' : 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)',
+          transition: 'bottom 220ms ease-out',
+        }}
       >
         <div className="w-10 h-1 bg-ink-200 rounded-full mx-auto mb-3" aria-hidden />
         <div className="flex items-start justify-between gap-3">
@@ -83,6 +89,7 @@ export function QuantitySheet({ itemName, quantity, onSave, onClose }) {
               value={text}
               onChange={e => onType(e.target.value)}
               onBlur={() => setText(formatAmount(amount))}
+              onFocus={e => e.target.select()}
               inputMode="decimal"
               aria-label="Amount"
               className="w-24 text-center display text-[44px] leading-none font-extrabold text-ink-950 bg-transparent focus:outline-none"

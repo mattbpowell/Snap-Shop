@@ -3,13 +3,13 @@ import { CategorySection } from './CategorySection.jsx'
 import { SwipeableListItem } from './SwipeableListItem.jsx'
 import { groupByCategory, CATEGORIES } from '../utils/categories.js'
 import { printList } from '../utils/printList.js'
-import { PrintIcon } from './icons.jsx'
+import { HomeIcon, PrintIcon } from './icons.jsx'
 import { keepScreenAwake } from '../lib/platform.js'
 import { getMe, colorFor } from '../lib/identity.js'
 import { splitAssignments } from '../lib/listSync.js'
 import { Avatar } from './ShopTogetherSheet.jsx'
 
-export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList, together, onOpenTogether }) {
+export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList, together, onOpenTogether, onHome }) {
   const [showCategoryBreakdown, setShowCategoryBreakdown] = useState(false)
 
   // ── Keep screen awake while shopping ──────────────────────────────────────
@@ -120,31 +120,42 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList,
           paddingBottom: '0.9rem',
         }}
       >
-        {/* Shop together: status pill when in a trip, else an entry button */}
-        {onOpenTogether && (
-          <button
-            type="button"
-            onClick={onOpenTogether}
-            className={
-              'absolute right-5 h-9 pl-1.5 pr-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition ' +
-              (inTrip ? 'bg-white border border-ink-950/[0.08] text-ink-800' : 'bg-ink-950 text-white pl-3')
-            }
-            style={{ top: 'calc(env(safe-area-inset-top, 0px) + 0.9rem)' }}
-          >
-            {inTrip ? (
-              <>
-                <Avatar name={partner?.name} id={partner?.deviceId} size={26} />
-                <span className={'w-1.5 h-1.5 rounded-full ' + (together.status === 'connected' ? 'bg-brand-500' : 'bg-amber-400 animate-pulse')} />
-                {together.status === 'connected' ? `With ${partner?.name || 'partner'}` : 'Reconnecting…'}
-              </>
-            ) : (
-              <>
-                <PeopleGlyph />
-                Shop together
-              </>
-            )}
-          </button>
-        )}
+        {/* Top row: Home (left) · Shop together (right) */}
+        <div className="flex items-center justify-between mb-2">
+          {onHome ? (
+            <button
+              type="button"
+              onClick={onHome}
+              aria-label="Home"
+              className="w-9 h-9 rounded-full bg-white border border-ink-950/[0.08] text-ink-700 flex items-center justify-center active:scale-90 transition"
+            >
+              <HomeIcon size={17} strokeWidth={2} />
+            </button>
+          ) : <span />}
+          {onOpenTogether && (
+            <button
+              type="button"
+              onClick={onOpenTogether}
+              className={
+                'h-9 pl-1.5 pr-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition ' +
+                (inTrip ? 'bg-white border border-ink-950/[0.08] text-ink-800' : 'bg-ink-950 text-white pl-3')
+              }
+            >
+              {inTrip ? (
+                <>
+                  <Avatar name={partner?.name} id={partner?.deviceId} size={26} />
+                  <span className={'w-1.5 h-1.5 rounded-full ' + (together.status === 'connected' ? 'bg-brand-500' : 'bg-amber-400 animate-pulse')} />
+                  {together.status === 'connected' ? `With ${partner?.name || 'partner'}` : 'Reconnecting…'}
+                </>
+              ) : (
+                <>
+                  <PeopleGlyph />
+                  Shop together
+                </>
+              )}
+            </button>
+          )}
+        </div>
         <button
           type="button"
           className="w-full text-left"
@@ -158,7 +169,7 @@ export function InStoreMode({ list, onBack, onToggle, onClearChecked, onNewList,
               {remaining === 0 ? 'All done! 🎉' : <><span className="tabular-nums">{remaining}</span> to go</>}
             </div>
           </div>
-          <span className={'mb-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ink-50 text-xs font-semibold text-ink-500' + (onOpenTogether ? ' mt-11' : '')}>
+          <span className="mb-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ink-50 text-xs font-semibold text-ink-500">
             By aisle
             <span className={'transition-transform ' + (showCategoryBreakdown ? 'rotate-180' : '')}>▾</span>
           </span>

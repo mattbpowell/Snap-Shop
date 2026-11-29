@@ -136,6 +136,13 @@ export const ApertureIcon = make(
   </>
 )
 
+export const HomeIcon = make(
+  <>
+    <path d="M3.5 10.5 12 3.5l8.5 7" />
+    <path d="M5.5 9v10a1.5 1.5 0 0 0 1.5 1.5h3.5V15h3v5.5H17a1.5 1.5 0 0 0 1.5-1.5V9" />
+  </>
+)
+
 export const CartIcon = make(
   <>
     <circle cx="9" cy="20" r="1.4" />

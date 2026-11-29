@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { CategorySection } from './CategorySection.jsx'
 import { CATEGORIES, groupByCategory } from '../utils/categories.js'
-import { CartIcon, PlusIcon, PrintIcon, TrashIcon } from './icons.jsx'
+import { CartIcon, HomeIcon, PlusIcon, PrintIcon, TrashIcon } from './icons.jsx'
 import { dockCtaStyle } from './BottomNav.jsx'
 import { useDockCollapsed } from '../hooks/useDockCollapsed.js'
 import { useClaude } from '../hooks/useClaude.js'
@@ -11,7 +11,7 @@ import { FlaggedItemsSection, isAutoFlagNote } from './FlaggedItemsSection.jsx'
 import { SnapCoverageCard } from './SnapCoverage.jsx'
 import { categorizeItem } from '../utils/categorizer.js'
 
-export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard, onCoverageStatus }) {
+export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard, onCoverageStatus, onHome }) {
   const { suggestExpansions } = useClaude()
   const dockCollapsed = useDockCollapsed()
   const [newCategory, setNewCategory] = useState('')
@@ -128,6 +128,16 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
           </p>
         </div>
         <div className="flex items-center gap-2 pt-1">
+          {onHome && (
+            <button
+              type="button"
+              onClick={onHome}
+              aria-label="Home"
+              className="w-10 h-10 rounded-full bg-white border border-ink-950/[0.06] shadow-soft flex items-center justify-center text-ink-600 active:scale-90 transition"
+            >
+              <HomeIcon size={18} strokeWidth={1.9} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => printList(list)}
