@@ -8,7 +8,9 @@ import { normalizeItemName } from '../utils/canonicalNames.js'
 import { markDuplicates } from '../utils/duplicates.js'
 import { canRecognizeTextOnDevice, recognizeTextOnDevice } from '../lib/platform.js'
 import { filterOcrLines } from '../utils/ocrFilter.js'
-import { buildCoverage } from '../utils/coverage.js'
+import { buildCoverage, findUnsupportedItems } from '../utils/coverage.js'
+import { refineParsedItems } from '../utils/productCleanup.js'
+import GROCERY_LEXICON from '../data/groceryLexicon.js'
 import {
   checkAppleIntelligence,
   parseOcrLines,
@@ -612,7 +614,10 @@ export function useClaude() {
         let mime = 'image/webp'
         try {
           const preprocessed = await Promise.race([
-            preprocessImageForVision(file),
+            preprocessImageForVision(
+              file,
+              canRecognizeTextOnDevice() ? { maxEdge: 2048, type: 'image/jpeg', quality: 0.85 } : undefined
+            ),
             new Promise((_, reject) =>
               setTimeout(() => reject(new Error('preprocess-timeout')), 10000)
             ),
@@ -638,7 +643,7 @@ export function useClaude() {
           // "From your snap" coverage check — every line of text on the
           // photo, matched against the final list, so the user can see what
           // was skipped — and is the input for the OCR fallback path below.
-          const ocrPromise = recognizeTextOnDevice(base64).catch(e => {
+          const ocrPromise = recognizeTextOnDevice(base64, { customWords: GROCERY_LEXICON }).catch(e => {
             console.log('[parseList] Vision OCR failed:', e?.message)
             return []
           })
@@ -660,9 +665,19 @@ export function useClaude() {
           if (aiCheck.ok && aiCheck.supportsImage) {
             try {
               setStatus('Reading your snap…')
-              const parsed = await parseImageOnDevice(base64, onProgress)
+              // OCR first (~1 s): its text goes to the model as a hint so
+              // nothing written gets dropped; the photo resolves layout and
+              // misreadings. Then deterministic cleanup (split "A + B",
+              // expand OJ/PB/TP, drop "more"/"get").
+              const ocrLines = await ocrPromise
+              const parsed = refineParsedItems(
+                await parseImageOnDevice(base64, onProgress, ocrLines.map(l => l.text))
+              )
+              // Items that appear nowhere in the snap's text may be model
+              // inventions — flag them for a double-check instead of trusting.
+              const unsupported = findUnsupportedItems(parsed, ocrLines)
               if (parsed.length > 0) {
-                const items = parsed.map(p => {
+                const items = parsed.map((p, idx) => {
                   const name = normalizeItemName(p.name)
                   // Photographed meal plans behave like typed ones: dish
                   // headers come through plain; generated ingredients carry
@@ -672,6 +687,7 @@ export function useClaude() {
                   const note = p.parents && p.parents.length > 0
                     ? `for ${p.parents.join(', ')}`
                     : null
+                  const notOnSnap = unsupported.has(idx)
                   return {
                     id: genId(),
                     name,
@@ -680,8 +696,8 @@ export function useClaude() {
                       ? p.section
                       : categorizeItem(name),
                     quantity: null,
-                    note,
-                    flagged: Boolean(p.needsClarification),
+                    note: notOnSnap ? 'Couldn’t find this in the text on your snap' : note,
+                    flagged: Boolean(p.needsClarification) || notOnSnap,
                     checked: false,
                   }
                 })
@@ -705,7 +721,7 @@ export function useClaude() {
           if (aiCheck.ok) {
             try {
               setStatus('Tidying up your list…')
-              const parsed = await parseOcrLines(filtered.map(l => l.text))
+              const parsed = refineParsedItems(await parseOcrLines(filtered.map(l => l.text)))
               // Safety net: the small on-device model sometimes collapses a
               // long list down to a handful of items. If it returned far
               // fewer than we fed in, don't trust the cleanup — fall back to
@@ -800,7 +816,7 @@ export function useClaude() {
             // so direction can't reverse). We mirror the existing "nest"
             // pattern — the dish stays as a header item (empty parents) and
             // each ingredient gets a "for <Dish>" note.
-            const parsed = await parseFreeFormText(text.trim(), onProgress)
+            const parsed = refineParsedItems(await parseFreeFormText(text.trim(), onProgress))
             if (parsed.length === 0) {
               throw new Error('Apple Intelligence returned no items — try rephrasing')
             }

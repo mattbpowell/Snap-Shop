@@ -71,32 +71,36 @@ export async function checkAppleIntelligence() {
 // Shared guardrail for every parsing path: corrections must stay on-topic.
 // The small model sometimes "fixes" messy handwriting into a real English
 // word that makes no sense on a shopping list ("Italian" → "Halitosis").
-const STAY_ON_TOPIC = `STAY ON TOPIC: this is a shopping list. Every entry you output must be something a person buys in a grocery, household, or drugstore aisle. When a word is misspelled or hard to read, pick the most common store product that fits the letters AND fits the rest of the list (seasonings near other seasonings, produce near produce). A correction that produces a non-product — a medical condition, body part, emotion, abstract concept, or anything nobody would put on a shopping list (e.g. "Halitosis Seasoning") — is a misreading; use the obvious grocery reading instead ("Italian Seasoning"). If no grocery reading fits, keep the text as written and set needsClarification=true.`
+const STAY_ON_TOPIC = `STAY ON TOPIC: this is a shopping list. Every entry you output must be something a person buys in a grocery, household, or drugstore aisle. When a word is misspelled or hard to read, choose the most common store product whose spelling is closest to the written letters AND that fits the rest of the list. A reading that produces a non-product (a medical condition, body part, emotion, or abstract idea) is a misreading — pick the grocery reading instead. If no grocery reading fits, keep the text as written and set needsClarification=true.`
 
 // Quantities: keep what was written, never invent. The app splits a leading
 // amount ("2 lb Ground Beef") into its own quantity field.
-const KEEP_QUANTITIES = `QUANTITIES: if an amount or size is written next to an item (e.g. "2 lb", "x3", "1 dozen", "3 cans"), keep it at the START of that item's name exactly as written (e.g. "2 lb Ground Beef"). Never invent or guess quantities that are not written.`
+const KEEP_QUANTITIES = `QUANTITIES: if an amount or size is written next to an item, put it at the START of that item's name exactly as written. Never invent or guess an amount that is not written.`
 
-const IMAGE_INSTRUCTIONS = `You read a photo of a shopping list or meal plan (handwritten on paper or a whiteboard, printed, or a screenshot) and produce the full shopping list.
+const IMAGE_INSTRUCTIONS = `You turn a photo of a handwritten shopping list or meal plan (whiteboard, paper, or screenshot) into a clean shopping list.
 
-Look at the image directly.
+You receive two inputs: the PHOTO, and the TEXT an OCR engine detected on it, as numbered lines. The OCR text tells you what is written. The photo shows the layout, which marks are printed template or decoration, and lets you correct OCR misreadings of handwriting.
 
-IGNORE anything that is part of the stationery, template, or background rather than what the person wrote: pre-printed planner headers, decorative margin labels (e.g. colored tabs reading HAPPINESS, MAGIC, CREATIVITY, BELIEVE, TRUST, LOVE), dates, page furniture. Only what the person actually wrote counts.
+Account for every OCR line. Each one is either:
+- one or more shopping items → output them;
+- printed stationery or template text (planner titles, colored margin tabs, dates, slogans) → skip;
+- a store name or heading the person wrote above a group of items → skip;
+- a caption, note, or doodle label that is not itself something to buy → skip;
+- an unreadable fragment → skip.
 
-For each WRITTEN entry, decide whether it is a shopping ITEM or a DISH/MEAL name:
-- ITEM (e.g. "milk", "eggs", "sriracha", "paper towels"): output it once, cleaned — fix spelling, use Title Case — with forDishes EMPTY.
-- DISH or MEAL that the person actually WROTE (a cooked meal name rather than a product): output the dish name itself as one entry (forDishes empty, so it stays as a header), AND output 4 to 8 concrete ingredients needed to make that dish, each with forDishes set to exactly that written dish name. Meal plans often annotate dishes with weekdays ("<Dish> Tuesday", "Wed: <dish>") — strip the day words from the dish name.
+OCR often merges two items written side by side or in different columns into one line, and often splits one item across two lines. Use the photo to split merged items into separate entries and to join split ones.
 
-forDishes is ONLY for ingredients you generated for a dish that appears in the photo. Most lists contain no dishes at all — then every forDishes is empty. Never attach a dish that is not written in the photo, and never attach one dish to everything.
-- An ingredient needed by MULTIPLE written dishes: output it once, with every relevant dish in forDishes.
+OCR misreads handwriting. Correct each item to the real store product whose spelling is closest to the written letters and that makes sense on a shopping list. Keep the person's wording; never swap in a different product.
 
-Each output must be a real, concrete shoppable product with its correct store section. Do not invent items unrelated to what is written. Bias toward keeping real written entries; the user can delete extras.
+Expand shopping shorthand and abbreviations into the full product name. A "+" or "&" joining two different products means two separate items; expand any abbreviated words in them.
 
-Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or hard-to-read handwriting you guessed at. Set it false for clear items and for ingredients you generated for a dish.
+Output each item once, in Title Case, with its correct store section. Do not invent items that are not written.
 
-${STAY_ON_TOPIC}
+forDishes stays empty for every item unless the person wrote the name of a cooked dish or meal; only then output the dish name as its own entry (forDishes empty) and add 4 to 8 ingredients for it with forDishes set to that written dish name.
 
-${KEEP_QUANTITIES}`
+Every item must be something sold in a grocery, household, or drugstore aisle; a reading that is not a product is a misreading.
+
+Set needsClarification=true when the shopper should double-check an entry: a guess at hard-to-read handwriting, personal shorthand, or a product with meaningfully different variants. Otherwise false.`
 
 /**
  * iOS 27+ only: hand the photo to the on-device model directly (no OCR).
@@ -105,13 +109,19 @@ ${KEEP_QUANTITIES}`
  * so a photographed meal plan behaves exactly like a typed one. Throws if
  * the plugin rejects (e.g. iOS < 27).
  */
-export async function parseImageOnDevice(imageBase64, onProgress) {
+export async function parseImageOnDevice(imageBase64, onProgress, ocrTexts = []) {
+  // Hybrid input: the photo PLUS the text Vision OCR read from it. The OCR
+  // text anchors WHAT is written (so the small model doesn't drop items);
+  // the photo shows layout / decoration and corrects OCR misreadings.
+  const lines = (ocrTexts || []).map(t => String(t).trim()).filter(Boolean)
+  const prompt =
+    'Read this photo of a shopping list or meal plan and produce the full shopping list.' +
+    (lines.length
+      ? `\n\nText detected on the photo by OCR (${lines.length} lines; may contain misreadings and template/decoration text):\n` +
+        lines.map((t, i) => `${i + 1}. ${t}`).join('\n')
+      : '')
   const { items } = await withProgress(onProgress, () => withTimeout(
-    AppleLLM.parseImage({
-      imageBase64,
-      instructions: IMAGE_INSTRUCTIONS,
-      prompt: 'Read this photo of a shopping list or meal plan and produce the full shopping list.',
-    }),
+    AppleLLM.parseImage({ imageBase64, instructions: IMAGE_INSTRUCTIONS, prompt }),
     PARSE_TIMEOUT_MS,
     'AppleLLM.parseImage'
   ))
@@ -189,13 +199,11 @@ const OCR_INSTRUCTIONS = `You are cleaning up text recognized from a photo of a 
 Process EVERY numbered line. Completeness matters most — do not skip, merge, or summarize lines. Aim to return roughly the same number of items as input lines.
 
 For each line:
-- If it could be something a person buys at a store (food, household, pharmacy, hardware, beverages, etc.), include it: fix obvious handwriting/OCR spelling errors and assign the correct store section. Even if a line is short, unfamiliar, or only probably an item, KEEP it.
-- Omit a line when it is NOT a purchasable product. In particular, drop a line that is a single abstract word naming a feeling, virtue, mood, or concept rather than a physical object — e.g. happiness, love, believe, trust, magic, creativity, joy, hope, peace, gratitude, kindness, courage, focus, balance. These are decorative labels printed along the edges of planners and stationery, not shopping items. Also drop page headers (PLANNER, MENU, LIST), bare calendar words, prices, and scribbles.
-- NEVER transform a non-product line into a product. Advertisements, event announcements, slogans, and random letter fragments must be OMITTED — e.g. "FREE EVENTS" is an ad, not french fries; "NOV 13" is a date, not an item. Only correct spelling when the intended product is evident from the letters actually written. If a line might be a product but you cannot tell what, keep it close to as-written and set needsClarification=true instead of guessing a different product.
+- If it could be something a person buys at a store (food, household, pharmacy, hardware, beverages), include it: fix obvious handwriting/OCR spelling errors, expand shorthand and abbreviations into the full product name, and assign the correct store section. If a line holds two products joined by "+" or "&", output them separately. Even if a line is short, unfamiliar, or only probably an item, KEEP it.
+- Omit a line that is NOT a purchasable product: a single abstract word naming a feeling, virtue, or concept (decorative labels printed on planners), page headers, store names written as headings, bare calendar words, prices, advertisements, event announcements, and scribbles.
+- NEVER transform a non-product line into a different product. Only correct spelling when the intended product is evident from the letters actually written. If a line might be a product but you cannot tell what, keep it close to as-written and set needsClarification=true.
 
-Distinguish a lone abstract word (drop it) from a real product that happens to contain such a word (keep it): "Love" alone is decoration, but "Love Corn" or "I Can't Believe It's Not Butter" are products. When in doubt about a concrete PRODUCT, keep it — the user can delete extras.
-
-Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name like "Tabby's decaf" — expand to the likely product, e.g. "Tabby's Decaf Coffee", but flag it), a product with meaningfully different variants ("Pickle Chips" could be pickle-flavored chips or hamburger pickles), or a low-confidence reading. Set it false for clear, unambiguous items.
+Set needsClarification=true when the shopper should double-check an entry: personal shorthand (a possessive with a person's name — expand to the likely product but flag it), a product with meaningfully different variants, or a low-confidence reading. Set it false for clear, unambiguous items.
 
 ${STAY_ON_TOPIC}
 
@@ -219,10 +227,10 @@ export async function parseOcrLines(rawTexts) {
 
 // ── Free-form typed text → list (with dish nesting) ─────────────────────────
 
-const FREEFORM_INSTRUCTIONS = `The user typed a shopping note. Each comma- or newline-separated entry is either a literal shopping item (e.g. "milk", "eggs", "sriracha") or the name of a dish or meal the user wants to cook.
+const FREEFORM_INSTRUCTIONS = `The user typed a shopping note. Each comma- or newline-separated entry is either a literal shopping item or the name of a dish or meal the user wants to cook.
 
 Produce the full shopping list:
-- For each LITERAL item the user typed: output it cleaned, with forDishes EMPTY. Never attach a dish to an item the user typed directly.
+- For each LITERAL item the user typed: output it cleaned (spelling fixed, shorthand and abbreviations expanded to the full product name), with forDishes EMPTY. Never attach a dish to an item the user typed directly. Two products joined by "+" or "&" are two items.
 - For each DISH the user named: output the dish name itself as one item (forDishes empty, so it stays as a header), AND output 4 to 8 specific ingredients needed to make that dish, each with forDishes set to exactly that dish's name as the user wrote it.
 - forDishes may ONLY contain dish names that appear in the user's note. If the note names no dishes, every forDishes is empty.
 - If an ingredient is needed for MULTIPLE named dishes, output it once with every relevant dish in forDishes.

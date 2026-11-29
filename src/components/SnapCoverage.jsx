@@ -15,12 +15,17 @@ function lineToItemText(line) {
   return filterOcrLines([line])[0]?.text || line.text
 }
 
+// 'noise' (decoration) and 'heading' (store names) are "ignored";
+// 'skipped' and 'partial' need the user's call.
+const IGNORED = new Set(['noise', 'heading'])
+const NEEDS_ACTION = new Set(['skipped', 'partial'])
+
 function summarize(lines) {
-  const real = lines.filter(l => l.status !== 'noise')
+  const real = lines.filter(l => !IGNORED.has(l.status))
   const onList = real.filter(l => l.status === 'used' || l.status === 'added').length
   const dismissed = real.filter(l => l.status === 'dismissed').length
-  const skipped = real.filter(l => l.status === 'skipped')
-  return { total: real.length, onList, dismissed, skipped, noise: lines.filter(l => l.status === 'noise') }
+  const skipped = real.filter(l => NEEDS_ACTION.has(l.status))
+  return { total: real.length, onList, dismissed, skipped, noise: lines.filter(l => IGNORED.has(l.status)) }
 }
 
 export function SnapCoverageCard({ source, onAddLine, onStatus }) {
@@ -101,8 +106,11 @@ export function SnapCoverageCard({ source, onAddLine, onStatus }) {
             onClick={() => setShowNoise(v => !v)}
             className="text-xs text-ink-400 text-left"
           >
-            Ignored as decoration ({noise.length}):{' '}
-            <span className="text-ink-500">{noise.slice(0, 4).map(l => l.text).join(' · ')}{noise.length > 4 ? ' …' : ''}</span>
+            Ignored ({noise.length}):{' '}
+            <span className="text-ink-500">
+              {noise.slice(0, 4).map(l => l.text + (l.status === 'heading' ? ' (store)' : '')).join(' · ')}
+              {noise.length > 4 ? ' …' : ''}
+            </span>
             <span className="ml-1 font-semibold text-ink-600">{showNoise ? 'Hide' : 'Review'}</span>
           </button>
           {showNoise && (
@@ -140,6 +148,8 @@ const STATUS_STYLE = {
   used: { box: 'border-brand-400 bg-brand-400/15', label: 'On your list' },
   added: { box: 'border-brand-400 bg-brand-400/15', label: 'Added to your list' },
   skipped: { box: 'border-amber-400 bg-amber-400/30 animate-pulse', label: 'Not on your list' },
+  partial: { box: 'border-amber-400 bg-amber-400/20 animate-pulse', label: 'Partly on your list' },
+  heading: { box: 'border-ink-400/80 border-dashed bg-ink-950/5', label: 'Store name — ignored' },
   dismissed: { box: 'border-ink-500/70 border-dashed bg-ink-950/10', label: 'Dismissed' },
   noise: { box: 'border-ink-400/80 border-dashed bg-ink-950/5', label: 'Ignored as decoration' },
 }
@@ -148,7 +158,7 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
   useSuppressDock()
   const [selectedId, setSelectedId] = useState(null)
   const [drafts, setDrafts] = useState({})
-  const draftFor = (line) => drafts[line.id] ?? lineToItemText(line)
+  const draftFor = (line) => drafts[line.id] ?? (line.suggestion || lineToItemText(line))
   const lines = source.lines
   const selected = lines.find(l => l.id === selectedId)
   const { total, onList, dismissed, skipped } = summarize(lines)
@@ -205,7 +215,7 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
               {(STATUS_STYLE[selected.status] || STATUS_STYLE.noise).label}
             </div>
-            {selected.status === 'skipped' || selected.status === 'noise' || selected.status === 'dismissed' ? (
+            {['skipped', 'partial', 'noise', 'heading', 'dismissed'].includes(selected.status) ? (
               <input
                 key={selected.id}
                 value={draftFor(selected)}
@@ -217,7 +227,7 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
             ) : (
               <div className="mt-0.5 text-[17px] font-semibold">“{selected.text}”</div>
             )}
-            {(selected.status === 'skipped' || selected.status === 'noise' || selected.status === 'dismissed') && (
+            {(['skipped', 'partial', 'noise', 'heading', 'dismissed'].includes(selected.status)) && (
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
@@ -227,7 +237,7 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
                   <PlusIcon size={16} strokeWidth={2.4} />
                   Add to list
                 </button>
-                {selected.status === 'skipped' && (
+                {(selected.status === 'skipped' || selected.status === 'partial') && (
                   <button
                     type="button"
                     onClick={() => onStatus(selected.id, 'dismissed')}
@@ -253,16 +263,27 @@ function SnapCoverageViewer({ source, onAdd, onStatus, onClose }) {
 
 /** A skipped / ignored line, editable before it's added. */
 function EditableLineRow({ line, tone, addLabel, onAdd, onDismiss }) {
-  const [text, setText] = useState(() => lineToItemText(line))
+  const [text, setText] = useState(() => line.suggestion || lineToItemText(line))
   const skipped = tone === 'skipped'
   const submit = () => text.trim() && onAdd(text)
+  // Show where the suggestion came from when it isn't just the line as read.
+  const context = line.status === 'partial'
+    ? `left over from “${line.text}”`
+    : (line.suggestion && line.suggestion.toLowerCase() !== line.text.toLowerCase() ? `written “${line.text}”` : null)
   return (
     <li
       className={
-        'flex items-center gap-2 pl-1.5 pr-1.5 py-1.5 rounded-2xl ' +
+        'pl-1.5 pr-1.5 py-1.5 rounded-2xl ' +
         (skipped ? 'bg-amber-50 border border-amber-200/70' : 'bg-ink-50')
       }
     >
+      {(context || line.guessed) && (
+        <div className="px-2 pt-0.5 text-[11px] text-ink-400 truncate">
+          {line.guessed && <span className="mr-1 font-semibold text-amber-700">Best guess ·</span>}
+          {context}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
       <input
         value={text}
         onChange={e => setText(e.target.value)}
@@ -297,6 +318,7 @@ function EditableLineRow({ line, tone, addLabel, onAdd, onDismiss }) {
           <XIcon size={15} />
         </button>
       )}
+      </div>
     </li>
   )
 }

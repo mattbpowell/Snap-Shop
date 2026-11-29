@@ -43,11 +43,19 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
 
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
-            // Boost grocery vocabulary — extend as user-failure cases come in.
-            request.customWords = [
+            // English only: with auto-detection, messy handwriting was being
+            // read as Cyrillic / Vietnamese ("popcorn" → "родаті").
+            request.recognitionLanguages = ["en-US"]
+            if #available(iOS 16.0, *) {
+                request.automaticallyDetectsLanguage = false
+            }
+            // Bias toward grocery vocabulary: the JS side passes its lexicon
+            // (src/data/groceryLexicon.js); a few rarer words are added here.
+            let extra = (call.getArray("customWords", String.self) ?? [])
+            request.customWords = Array(Set(extra + [
                 "romaine", "prosciutto", "broccolini", "kombucha",
                 "tempeh", "tahini", "mozzarella", "shiitake"
-            ]
+            ]))
 
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
             do {

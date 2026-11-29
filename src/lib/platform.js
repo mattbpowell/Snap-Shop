@@ -135,12 +135,12 @@ import { registerPlugin } from '@capacitor/core'
 // Register the VisionOCR proxy once at module load (no dynamic import).
 const VisionOCR = registerPlugin('VisionOCR')
 
-export async function recognizeTextOnDevice(imageBase64) {
+export async function recognizeTextOnDevice(imageBase64, { customWords = [] } = {}) {
   if (!canRecognizeTextOnDevice()) {
     throw new Error('On-device OCR not available on this platform')
   }
   const result = await Promise.race([
-    VisionOCR.recognize({ imageBase64 }),
+    VisionOCR.recognize({ imageBase64, customWords }),
     new Promise((_, reject) =>
       setTimeout(() => reject(new Error('Vision OCR timed out after 30000ms')), 30000)
     ),

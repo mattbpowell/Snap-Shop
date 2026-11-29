@@ -3,13 +3,17 @@ const WEBP_QUALITY = 0.80
 const BLUR_THRESHOLD = 80
 
 /**
- * Resize and re-encode an image File or Blob for Claude Vision API.
+ * Resize and re-encode an image File or Blob before reading it.
+ * Defaults (800px WebP) suit the cloud/web path. On-device we pass
+ * { maxEdge: 2048, type: 'image/jpeg' }: Vision OCR needs the pixels for
+ * handwriting (800px lost whole items on a 3-column whiteboard), and iOS
+ * WebKit can't reliably encode WebP.
  * Returns { blob, width, height, originalSize, outputSize, blurScore, tooBlurry }.
  */
-export async function preprocessImageForVision(input) {
+export async function preprocessImageForVision(input, { maxEdge = MAX_LONG_EDGE_PX, type = 'image/webp', quality = WEBP_QUALITY } = {}) {
   const originalSize = input.size
   const bitmap = await createImageBitmap(input)
-  const { width, height } = computeOutputDimensions(bitmap.width, bitmap.height)
+  const { width, height } = computeOutputDimensions(bitmap.width, bitmap.height, maxEdge)
 
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -19,7 +23,7 @@ export async function preprocessImageForVision(input) {
   bitmap.close()
 
   const blurScore = computeLaplacianBlurScore(ctx, width, height)
-  const blob = await canvasToWebPBlob(canvas, WEBP_QUALITY)
+  const blob = await canvasToBlob(canvas, type, quality)
 
   return { blob, width, height, originalSize, outputSize: blob.size, blurScore, tooBlurry: blurScore < BLUR_THRESHOLD }
 }
@@ -34,10 +38,10 @@ export function blobToBase64(blob) {
   })
 }
 
-function computeOutputDimensions(srcW, srcH) {
+function computeOutputDimensions(srcW, srcH, maxEdge = MAX_LONG_EDGE_PX) {
   const longEdge = Math.max(srcW, srcH)
-  if (longEdge <= MAX_LONG_EDGE_PX) return { width: srcW, height: srcH }
-  const scale = MAX_LONG_EDGE_PX / longEdge
+  if (longEdge <= maxEdge) return { width: srcW, height: srcH }
+  const scale = maxEdge / longEdge
   return { width: Math.round(srcW * scale), height: Math.round(srcH * scale) }
 }
 
@@ -78,11 +82,11 @@ function computeLaplacianBlurScore(ctx, width, height) {
   return sumSq / n - mean * mean
 }
 
-function canvasToWebPBlob(canvas, quality) {
+function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       blob => blob ? resolve(blob) : reject(new Error('Canvas.toBlob returned null')),
-      'image/webp',
+      type,
       quality
     )
   })
