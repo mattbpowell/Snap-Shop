@@ -8,9 +8,10 @@ import { normalizeItemName } from '../utils/canonicalNames.js'
 import { markDuplicates } from '../utils/duplicates.js'
 import { canRecognizeTextOnDevice, recognizeTextOnDevice } from '../lib/platform.js'
 import { filterOcrLines } from '../utils/ocrFilter.js'
-import { buildCoverage, findUnsupportedItems, recoverItems } from '../utils/coverage.js'
-import { refineParsedItems } from '../utils/productCleanup.js'
-import { joinRowFragments } from '../utils/ocrRows.js'
+import { buildCoverage, recoverItems } from '../utils/coverage.js'
+import { vetModelItems } from '../utils/vetItems.js'
+import { isProductish, refineParsedItems } from '../utils/productCleanup.js'
+import { joinRowFragments, joinSplitWords } from '../utils/ocrRows.js'
 import { resolveQuantity, sourceHasAmounts } from '../utils/itemQuantity.js'
 import GROCERY_LEXICON from '../data/groceryLexicon.js'
 import {
@@ -650,6 +651,7 @@ export function useClaude() {
           // model, the coverage check, and recovery.
           const ocrPromise = recognizeTextOnDevice(base64, { customWords: GROCERY_LEXICON })
             .then(joinRowFragments)
+            .then(lines => joinSplitWords(lines, isProductish))
             .catch(e => {
               console.log('[parseList] Vision OCR failed:', e?.message)
               return []
@@ -668,8 +670,8 @@ export function useClaude() {
                 original: r.from,
                 category: categorizeItem(name),
                 quantity: r.quantity || null,
-                note: r.guessed ? `Read “${r.from}” on your snap — check the spelling` : null,
-                flagged: r.guessed,
+                note: r.sure ? null : `Read “${r.from}” on your snap — check the spelling`,
+                flagged: !r.sure,
                 checked: false,
               }
             })
@@ -695,14 +697,18 @@ export function useClaude() {
               // misreadings. Then deterministic cleanup (split "A + B",
               // expand OJ/PB/TP, drop "more"/"get").
               const ocrLines = await ocrPromise
-              const parsed = refineParsedItems(
-                await parseImageOnDevice(base64, onProgress, ocrLines.map(l => l.text))
+              // Planner labels and other template text never reach the model
+              // (it would list "Smiles" and "Trust" as items).
+              const hints = filterOcrLines(ocrLines).map(l => l.text)
+              // Trace every item back to a line on the snap: drop decoration
+              // and inventions, prefer the snap's spelling, fix misreadings.
+              const { items: parsed, dropped } = vetModelItems(
+                refineParsedItems(await parseImageOnDevice(base64, onProgress, hints)),
+                ocrLines
               )
-              // Items that appear nowhere in the snap's text may be model
-              // inventions — flag them for a double-check instead of trusting.
-              const unsupported = findUnsupportedItems(parsed, ocrLines)
+              if (dropped.length) console.log('[parseList] dropped model items:', dropped)
               if (parsed.length > 0) {
-                const items = parsed.map((p, idx) => {
+                const items = parsed.map((p) => {
                   // Amount: the item's own row on the snap, else the model's
                   // quantity field; pack size goes on the name.
                   const q = resolveQuantity({ name: p.name, parents: p.parents, modelQuantity: p.quantity }, ocrLines, { trustModel: sourceHasAmounts(ocrLines) })
@@ -715,21 +721,25 @@ export function useClaude() {
                   const note = p.parents && p.parents.length > 0
                     ? `for ${p.parents.join(', ')}`
                     : null
-                  const notOnSnap = unsupported.has(idx)
+                  const notOnSnap = p.flag === 'not-on-snap'
+                  const checkSpelling = p.flag === 'snap-reading' || p.flag === 'unknown-word'
                   return {
                     id: genId(),
                     name,
-                    original: p.name,
+                    // The snap line it came from, so the coverage card counts it.
+                    original: p.from || p.name,
                     category: p.section && p.section !== 'Other'
                       ? p.section
                       : categorizeItem(name),
                     quantity: q.quantity,
                     note: notOnSnap
                       ? 'Couldn’t find this in the text on your snap'
-                      : q.conflict
+                      : checkSpelling
+                        ? `Read “${p.from}” on your snap — check the spelling`
+                        : q.conflict
                         ? `Amount unclear — snap says ${q.conflict.snap}, AI read ${q.conflict.ai}`
                         : note,
-                    flagged: Boolean(p.needsClarification) || notOnSnap || Boolean(q.conflict),
+                    flagged: Boolean(p.needsClarification) || notOnSnap || checkSpelling || Boolean(q.conflict),
                     checked: false,
                   }
                 })

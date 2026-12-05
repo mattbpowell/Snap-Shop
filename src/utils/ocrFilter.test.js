@@ -18,3 +18,19 @@ test('calendar words and decoration are still removed', () => {
   assert.equal(keep('HAPPINESS'), null)
   assert.equal(keep('DAILY PLANNER'), null)
 })
+
+test('a mangled planner tab is still decoration; groceries never are', async () => {
+  const { isDecorativeWord } = await import('./ocrFilter.js')
+  assert.equal(isDecorativeWord('(REATIVITY'), true)
+  assert.equal(isDecorativeWord('SMILES'), true)
+  assert.equal(isDecorativeWord('Lime'), false)
+  assert.equal(isDecorativeWord('Cookies'), false)
+})
+
+test('a clipped store heading is a heading', async () => {
+  const { isStoreHeading } = await import('./productCleanup.js')
+  assert.equal(isStoreHeading('COS'), true)
+  assert.equal(isStoreHeading('COS+C'), true)
+  assert.equal(isStoreHeading('ham'), false)
+  assert.equal(isStoreHeading('oil'), false)
+})

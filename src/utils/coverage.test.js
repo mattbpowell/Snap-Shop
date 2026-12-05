@@ -15,8 +15,8 @@ test('a written amount never makes a line look partly missing', () => {
 
 test('skipped product rows are recovered WITH their amount', () => {
   assert.deepEqual(recoverItems(buildCoverage(rows, items)), [
-    { name: 'eggs', from: 'eggs 12 ct', guessed: false, quantity: '12 ea' },
-    { name: 'bananas', from: 'bananas 1 bunch', guessed: false, quantity: '1 bunch' },
+    { name: 'eggs', from: 'eggs 12 ct', guessed: false, sure: true, quantity: '12 ea' },
+    { name: 'bananas', from: 'bananas 1 bunch', guessed: false, sure: true, quantity: '1 bunch' },
   ])
 })
 

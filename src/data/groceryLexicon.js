@@ -30,4 +30,10 @@ export default [
   "tylenol", "advil", "bandaids", "cotton", "swabs", "hair", "brushes", "nails", "screws", "hooks", "tape", "glue",
   "pens", "pencils", "markers", "dog", "cat", "food", "litter", "treats", "costco", "target", "walmart", "trader",
   "joes",
+  "naan", "turmeric", "coriander", "cooking", "spray", "purifier", "air", "tacos", "cayenne", "nutmeg", "cloves", "curry",
+  "masala", "garam", "chili", "flakes", "sesame", "tahini", "miso", "tofu", "ghee", "pesto", "capers", "shallots",
+  "leeks", "fennel", "bay", "leaves", "sage", "chives", "pickled", "ricotta", "brie", "gouda", "provolone", "pastrami",
+  "prosciutto", "romaine", "bok", "choy", "kimchi", "sauerkraut", "hoisin", "mirin", "wasabi", "nori", "panko", "breadcrumbs",
+  "cornstarch", "molasses", "agave", "stevia", "freshener", "sponge", "cling", "parchment", "softener", "dryer", "sheets", "mouthwash",
+  "lysol", "clorox", "kleenex", "qtips",
 ]
