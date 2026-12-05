@@ -9,9 +9,11 @@ import { useClaude } from '../hooks/useClaude.js'
 import { printList } from '../utils/printList.js'
 import { FlaggedItemsSection, isAutoFlagNote } from './FlaggedItemsSection.jsx'
 import { SnapCoverageCard } from './SnapCoverage.jsx'
+import { listSources } from '../hooks/useList.js'
+import { AppendSummary } from './AppendSummary.jsx'
 import { categorizeItem } from '../utils/categorizer.js'
 
-export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard, onCoverageStatus, onHome }) {
+export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onDiscard, onCoverageStatus, onHome, onAddSnap, appendResult, onDismissAppendResult }) {
   const { suggestExpansions } = useClaude()
   const dockCollapsed = useDockCollapsed()
   const [newCategory, setNewCategory] = useState('')
@@ -158,9 +160,24 @@ export function ReviewScreen({ list, onRename, onDelete, onAddItem, onStart, onD
         </div>
       </header>
 
-      {list.source?.lines?.length > 0 && onCoverageStatus && (
+      {appendResult && (
+        <AppendSummary result={appendResult} onDismiss={onDismissAppendResult} />
+      )}
+
+      {onAddSnap && (
+        <button
+          type="button"
+          onClick={onAddSnap}
+          className="w-full mb-4 flex items-center justify-center gap-2 h-12 rounded-2xl border border-dashed border-ink-950/20 bg-white/60 text-[15px] font-semibold text-ink-700 active:scale-[0.99] transition"
+        >
+          <span aria-hidden className="text-lg leading-none">＋</span>
+          Add another snap
+        </button>
+      )}
+
+      {listSources(list).length > 0 && onCoverageStatus && (
         <SnapCoverageCard
-          source={list.source}
+          sources={listSources(list)}
           onAddLine={(text) => onAddItem(categorizeItem(text), text)}
           onStatus={onCoverageStatus}
         />

@@ -24,10 +24,10 @@ function newer(a, b) {
   return String(a?.updatedBy || '') > String(b?.updatedBy || '')
 }
 
-/** What travels between phones: the list minus local-only bulk (the snap photo). */
+/** What travels between phones: the list minus local-only bulk (the snap photos). */
 export function toWire(list) {
   if (!list) return null
-  const { source, ...rest } = list
+  const { source, sources, ...rest } = list
   return rest
 }
 
