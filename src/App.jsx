@@ -39,6 +39,12 @@ export default function App() {
   // Last merge, for the summary card + the amount-clash prompt.
   const [appendResult, setAppendResult] = useState(null)
   const [pendingConflicts, setPendingConflicts] = useState([])
+  // Declared before `overlays` below, which references it while rendering.
+  // (updateItem comes from useList above.)
+  const resolveConflict = (id, quantity) => {
+    if (quantity) updateItem(id, { quantity })
+    setPendingConflicts(c => c.filter(x => x.id !== id))
+  }
 
 
   // Shop together: null | 'menu' | 'join' (sheet open on the join flow)
@@ -106,10 +112,6 @@ export default function App() {
   const handleCancelAppend = () => {
     setAppendMode(false)
     setScreen('review')
-  }
-  const resolveConflict = (id, quantity) => {
-    if (quantity) updateItem(id, { quantity })
-    setPendingConflicts(c => c.filter(x => x.id !== id))
   }
 
   const handleStart = () => setScreen('store')
