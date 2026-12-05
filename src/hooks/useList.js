@@ -41,6 +41,10 @@ const withCleanName = (item) => {
 const ACTIVE_KEY = storageKey('sas.activeList.v1')
 const HISTORY_KEY = storageKey('sas.history.v1')
 const HISTORY_LIMIT = 5
+// A replaced list goes to Recent. Deduped by id: React may run a state
+// updater twice in dev, and this is called from inside setList updaters.
+const pushHistory = (h, prev) =>
+  [{ id: prev.id, date: prev.createdAt || Date.now(), count: prev.items.length }, ...h.filter(e => e.id !== prev.id)].slice(0, HISTORY_LIMIT)
 
 function loadActive() {
   try {
@@ -100,7 +104,11 @@ export function useList() {
       items: safeItems,
       sources: source?.lines?.length ? [{ id: 's1', ...source, addedAt: Date.now() }] : []
     }
-    setList(newList)
+    // Never drop a list silently: the one being replaced goes to Recent.
+    setList(prev => {
+      if (prev && prev.items.length && prev.id !== newList.id) setHistory(h => pushHistory(h, prev))
+      return newList
+    })
     return newList
   }, [])
 
@@ -177,14 +185,7 @@ export function useList() {
 
   const archiveAndReset = useCallback(() => {
     setList(prev => {
-      if (prev && prev.items.length) {
-        const entry = {
-          id: prev.id,
-          date: prev.createdAt || Date.now(),
-          count: prev.items.length
-        }
-        setHistory(h => [entry, ...h].slice(0, HISTORY_LIMIT))
-      }
+      if (prev && prev.items.length) setHistory(h => pushHistory(h, prev))
       return null
     })
   }, [])
@@ -254,7 +255,7 @@ export function useList() {
     setList(prev => {
       if (prev && prev.id === remote.id) return mergeLists(prev, remote)
       if (prev && prev.items.length) {
-        setHistory(h => [{ id: prev.id, date: prev.createdAt || Date.now(), count: prev.items.length }, ...h].slice(0, HISTORY_LIMIT))
+        setHistory(h => pushHistory(h, prev))
       }
       return remote
     })

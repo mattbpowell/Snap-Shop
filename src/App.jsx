@@ -91,8 +91,10 @@ export default function App() {
     if (!list && screen !== 'upload') setScreen('upload')
   }, [list, screen])
 
-  const handleListReady = (items, source) => {
-    if (appendMode && list) {
+  // target: 'append' | 'new', chosen on the capture screen ("Add another
+  // snap", or the Home prompt when a list is in progress).
+  const handleListReady = (items, source, target = appendMode ? 'append' : 'new') => {
+    if (target === 'append' && list) {
       const plan = appendSnap(items, source)
       setAppendMode(false)
       if (plan) {
