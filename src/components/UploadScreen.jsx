@@ -5,6 +5,7 @@ import { isNative, takePhotoNative } from '../lib/platform.js'
 import { IOSInstallBanner } from './IOSInstallBanner.jsx'
 import { BlurRetakeSheet } from './BlurRetakeSheet.jsx'
 import { SnapProcessing } from './SnapProcessing.jsx'
+import { ListTargetSheet } from './ListTargetSheet.jsx'
 import { dockCtaStyle } from './BottomNav.jsx'
 import { useDockCollapsed } from '../hooks/useDockCollapsed.js'
 import {
@@ -39,6 +40,10 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
   const [showBlurSheet, setShowBlurSheet] = useState(false)
   const [pendingItems, setPendingItems] = useState(null)
   const [pendingSource, setPendingSource] = useState(null)
+  // Where the built items go: 'append' (merge into the current list) or
+  // 'new'. Asked on Home when a list is already in progress.
+  const [askTarget, setAskTarget] = useState(false)
+  const [pendingTarget, setPendingTarget] = useState('new')
   const [pingState, setPingState] = useState({ status: 'idle', result: null })
   // Processing scene state: live streamed items + the "done" beat.
   const [progress, setProgress] = useState({ items: [], typing: '' })
@@ -111,7 +116,17 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
     setPreview(null)
   }
 
-  const submit = async () => {
+  const hasListInProgress = !appendTo && existingList?.items?.length > 0
+  const requestBuild = () => {
+    if (hasListInProgress) setAskTarget(true)
+    else submit(appendTo ? 'append' : 'new')
+  }
+  const chooseTarget = (target) => {
+    setAskTarget(false)
+    submit(target)
+  }
+
+  const submit = async (target = 'new') => {
     if (!file && !text.trim()) return
     setBlurWarning(null)
     setShowBlurSheet(false)
@@ -130,10 +145,11 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
         setBlurWarning(result.blurWarning)
         setPendingItems(result.items)
         setPendingSource(result.source || null)
+        setPendingTarget(target)
         setShowBlurSheet(true)
         return
       }
-      onListReady(result.items, result.source || null)
+      onListReady(result.items, result.source || null, target)
       pwa.triggerAfterSuccessfulScan()
     } catch {
       setDoneCount(null)
@@ -144,7 +160,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
   const proceedWithPending = () => {
     setShowBlurSheet(false)
     if (pendingItems) {
-      onListReady(pendingItems, pendingSource)
+      onListReady(pendingItems, pendingSource, pendingTarget)
       pwa.triggerAfterSuccessfulScan()
     }
     setPendingItems(null)
@@ -383,7 +399,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
           <div className="max-w-xl mx-auto pointer-events-auto">
             <button
               type="button"
-              onClick={submit}
+              onClick={requestBuild}
               className="btn w-full py-4 rounded-2xl text-[16px] text-white bg-ai animate-shimmer shadow-glow"
             >
               <SparkleFilledIcon size={18} />
@@ -407,6 +423,10 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
           done={doneCount !== null}
           finalCount={doneCount ?? 0}
         />
+      )}
+
+      {askTarget && existingList && (
+        <ListTargetSheet list={existingList} onChoose={chooseTarget} onClose={() => setAskTarget(false)} />
       )}
 
       {showBlurSheet && (
