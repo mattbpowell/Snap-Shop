@@ -32,3 +32,16 @@ test('bare count becomes ×N; amounts left of a name or on another row stay put'
 test('lines that already contain their amount pass through', () => {
   assert.deepEqual(joinRowFragments([L('Kale', 0.1, 0.8, 0.2), L('Milk x2', 0.1, 0.7, 0.2)]).map(l => l.text), ['Kale', 'Milk x2'])
 })
+
+test('joinSplitWords rejoins a word Vision split on one row, not two items', async () => {
+  const { joinSplitWords } = await import('./ocrRows.js')
+  const { isProductish } = await import('./productCleanup.js')
+  const split = [
+    { text: 'cooning', x: 0.425, y: 0.627, width: 0.167, height: 0.049 },
+    { text: 'Spro', x: 0.599, y: 0.639, width: 0.086, height: 0.033 },
+    { text: 'Naan', x: 0.117, y: 0.629, width: 0.122, height: 0.037 },
+    { text: 'milk', x: 0.1, y: 0.2, width: 0.1, height: 0.04 },
+    { text: 'eggs', x: 0.205, y: 0.2, width: 0.1, height: 0.04 },
+  ]
+  assert.deepEqual(joinSplitWords(split, isProductish).map(l => l.text), ['cooning Spro', 'Naan', 'milk', 'eggs'])
+})

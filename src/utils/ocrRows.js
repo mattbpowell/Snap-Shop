@@ -17,6 +17,7 @@
  * name on their row are left in place.
  */
 import { parseAmountOnly } from './quantity.js'
+import { filterOcrLines } from './ocrFilter.js'
 
 const centerY = (l) => l.y + l.height / 2
 
@@ -72,4 +73,42 @@ export function joinRowFragments(lines) {
     })
   }
   return out
+}
+
+/**
+ * Rejoin one handwritten item that Vision split into two pieces on the same
+ * row ("cooning" + "Spro" → "cooning Spro"). Only touching pieces (gap under
+ * half a line height) and only when one piece means nothing on its own —
+ * two real items written close together stay separate.
+ */
+export function joinSplitWords(lines, isWordish) {
+  if (!Array.isArray(lines) || lines.length < 2) return lines || []
+  const out = lines.map(l => ({ ...l }))
+  const gone = new Set()
+  for (let i = 0; i < out.length; i++) {
+    if (gone.has(i)) continue
+    for (let j = 0; j < out.length; j++) {
+      if (i === j || gone.has(j)) continue
+      const a = out[i], b = out[j]
+      const h = Math.max(a.height, b.height)
+      if (Math.abs(centerY(a) - centerY(b)) > 0.6 * h) continue
+      const gap = b.x - (a.x + a.width)
+      if (gap < -0.01 || gap > 0.5 * h) continue
+      if (parseAmountOnly(b.text) || parseAmountOnly(a.text)) continue
+      // Planner tabs / template text never join a real line.
+      if (!filterOcrLines([a]).length || !filterOcrLines([b]).length) continue
+      if (isWordish(a.text) && isWordish(b.text)) continue
+      const minY = Math.min(a.y, b.y)
+      out[i] = {
+        ...a,
+        text: `${a.text.trim()} ${b.text.trim()}`,
+        confidence: Math.min(Number(a.confidence ?? 1), Number(b.confidence ?? 1)),
+        y: minY,
+        width: b.x + b.width - a.x,
+        height: Math.max(a.y + a.height, b.y + b.height) - minY,
+      }
+      gone.add(j)
+    }
+  }
+  return out.filter((_, i) => !gone.has(i))
 }

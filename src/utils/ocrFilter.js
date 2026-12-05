@@ -18,8 +18,10 @@
  *      "Wed: spaghetti") and the dish must survive as an item. Only if
  *      nothing meaningful remains does the line drop.
  *   4. Drop lines that are exactly one decorative/motivational word
- *      (planner margin tabs).
+ *      (planner margin tabs) — or a near-miss of one that isn't a grocery
+ *      word ("(REATIVITY" from a tab printed sideways).
  */
+import { editDistance, isProductish } from './productCleanup.js'
 
 // Form / planner furniture — a line containing any of these is template, not
 // an item. Lower-cased, alpha-only token match.
@@ -55,6 +57,20 @@ const DECORATIVE_SOLO_WORDS = new Set([
   'mindful', 'mindfulness', 'breathe', 'grow', 'flourish',
   'strength', 'harmony', 'serenity', 'bliss', 'thrive',
 ])
+
+/**
+ * One word that is (or OCR-mangles to) a planner margin label. Near-misses
+ * only count for longer words that aren't groceries, so "Lime" ≠ "Love".
+ */
+export function isDecorativeWord(word) {
+  const w = String(word || '').toLowerCase().replace(/[^a-z]/g, '')
+  if (DECORATIVE_SOLO_WORDS.has(w)) return true
+  if (w.length < 6 || isProductish(w)) return false
+  for (const d of DECORATIVE_SOLO_WORDS) {
+    if (d.length >= 6 && Math.abs(d.length - w.length) <= 2 && editDistance(w, d) <= 2) return true
+  }
+  return false
+}
 
 const normToken = (w) => w.toLowerCase().replace(/[^a-z]/g, '')
 
@@ -101,7 +117,7 @@ function cleanLine(line) {
 
   // Lone abstract/motivational word (planner margin label) → drop. Only when
   // it's the WHOLE line, so multi-word products containing the word survive.
-  if (keptTokens.length === 1 && DECORATIVE_SOLO_WORDS.has(keptTokens[0])) return null
+  if (keptTokens.length === 1 && isDecorativeWord(keptTokens[0])) return null
 
   return strippedText === text ? line : { ...line, text: strippedText }
 }

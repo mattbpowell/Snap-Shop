@@ -26,14 +26,14 @@ function normalize(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-function words(s) {
+export function words(s) {
   return normalize(s)
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(w => w.length >= 2 && !STOP.has(w) && !/^\d+$/.test(w))
 }
 
-function wordMatches(w, vocab) {
+export function wordMatches(w, vocab) {
   if (vocab.has(w)) return true
   const budget = w.length >= 4 ? Math.max(1, Math.floor(w.length / 3)) : 0
   if (!budget) return false
@@ -115,7 +115,7 @@ export function buildCoverage(ocrLines, items) {
       // words like "mon" that are really part of an item).
       const partial = hit.some(Boolean)
       const leftover = partial ? tokens.filter((_, i) => !hit[i]).join(' ') : extractQuantity(text).name
-      const { text: suggestion, corrected } = suggestProduct(leftover)
+      const { text: suggestion, corrected, phrase } = suggestProduct(leftover)
       if (!suggestion) return { ...base, status: partial ? 'used' : 'noise' }
       // The corrected spelling may already be on the list ("Aursado" →
       // Avocado): then the line IS accounted for.
@@ -129,6 +129,7 @@ export function buildCoverage(ocrLines, items) {
         leftover,
         suggestion,
         guessed: corrected,
+        ...(phrase ? { phrase: true } : {}),
         ...(lineQty && !partial ? { quantity: lineQty } : {}),
       }
     })
@@ -139,21 +140,25 @@ export function buildCoverage(ocrLines, items) {
  * for a written dish are exempt (they're not supposed to be on the photo).
  * Returns a Set of item indexes.
  */
+/** Every word a line could stand for: as read, spelling-corrected, expanded. */
+export function lineVocab(text, into = new Set()) {
+  for (const w of words(text)) {
+    into.add(w)
+    const fixed = correctWord(w)
+    if (fixed) into.add(fixed)
+    const { text: exp, expanded } = expandAbbreviations(w)
+    if (expanded) words(exp).forEach(x => into.add(x))
+  }
+  const joined = words(text).join('')
+  if (joined) into.add(joined)
+  return into
+}
+
 export function findUnsupportedItems(items, ocrLines) {
   const out = new Set()
   if (!Array.isArray(ocrLines) || ocrLines.length === 0) return out
   const ocrVocab = new Set()
-  for (const l of ocrLines) {
-    for (const w of words(l.text)) {
-      ocrVocab.add(w)
-      const fixed = correctWord(w)
-      if (fixed) ocrVocab.add(fixed)
-      const { text, expanded } = expandAbbreviations(w)
-      if (expanded) words(text).forEach(x => ocrVocab.add(x))
-    }
-    const joined = words(l.text).join('')
-    if (joined) ocrVocab.add(joined)
-  }
+  for (const l of ocrLines) lineVocab(l.text, ocrVocab)
   items.forEach((item, i) => {
     if (item.parents?.length) return
     const ws = words(item.name)
@@ -179,9 +184,15 @@ export function recoverItems(lines) {
     // Leftover pieces of a partly-used line only when they're exact
     // (e.g. expanded shorthand), never a spelling guess.
     if (l.status === 'partial' && l.guessed) continue
-    if (l.guessed && l.suggestion.trim().split(/\s+/).length > 1) continue
+    if (l.guessed && !l.phrase && l.suggestion.trim().split(/\s+/).length > 1) continue
+    // A one-letter fix to a known word ("Noan" → Naan) is sure enough not
+    // to ask about.
+    const from = words(l.leftover ?? l.text)
+    const to = words(l.suggestion)
+    const tolerance = l.phrase ? 2 : 1
+    const sure = !l.guessed || (from.length === to.length && from.every((w, i) => editDistance(w, to[i]) <= tolerance))
     for (const part of refineParsedItems([{ name: l.suggestion }])) {
-      out.push({ name: part.name, from: l.text, guessed: Boolean(l.guessed), quantity: l.quantity || null })
+      out.push({ name: part.name, from: l.text, guessed: Boolean(l.guessed), sure, quantity: l.quantity || null })
     }
   }
   return out

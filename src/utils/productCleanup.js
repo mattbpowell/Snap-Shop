@@ -137,6 +137,30 @@ export function correctWord(word) {
  * misspelled words corrected toward grocery words, stray punctuation and
  * non-Latin junk removed. `corrected` = a spelling guess was made.
  */
+// Common two-word products, to finish a reading whose second word OCR
+// mangled past single-word correction ("Cooking Spro" → Cooking Spray).
+const PHRASES = [
+  'cooking spray', 'olive oil', 'vegetable oil', 'coconut oil', 'onion powder', 'garlic powder',
+  'chili powder', 'baking soda', 'baking powder', 'taco sauce', 'soy sauce', 'hot sauce',
+  'bbq sauce', 'pasta sauce', 'paper towels', 'toilet paper', 'peanut butter', 'cream cheese',
+  'sour cream', 'ice cream', 'heavy cream', 'dish soap', 'hand soap', 'trash bags',
+  'air freshener', 'air purifier', 'taco shells', 'ground beef', 'chicken breast', 'maple syrup',
+  'orange juice', 'apple juice', 'sparkling water', 'tortilla chips', 'potato chips', 'cat litter',
+  'dog food', 'cat food', 'laundry detergent', 'aluminum foil', 'plastic wrap', 'garam masala',
+]
+
+function matchPhrase(text) {
+  const t = text.toLowerCase()
+  const [first] = t.split(' ')
+  let best = null
+  for (const ph of PHRASES) {
+    if (ph.split(' ')[0] !== first || t.split(' ').length !== 2) continue
+    const d = editDistance(t, ph)
+    if (d > 0 && d <= 2 && (!best || d < best.d)) best = { ph, d }
+  }
+  return best?.ph || null
+}
+
 export function suggestProduct(raw) {
   const cleaned = String(raw || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // hạm → ham
@@ -154,6 +178,8 @@ export function suggestProduct(raw) {
       return w
     })
     .join(' ')
+  const phrase = matchPhrase(fixed)
+  if (phrase) return { text: phrase.split(' ').map(cap).join(' '), corrected: true, phrase: true }
   const { text } = expandAbbreviations(fixed)
   return { text: text.trim(), corrected }
 }
@@ -165,6 +191,11 @@ export function isStoreHeading(raw) {
   // OCR often breaks a heading with stray punctuation ("COS:CO").
   const joined = ws.join('')
   if (joined.length >= 4 && STORE_WORDS.has(correctStore(joined))) return true
+  // A clipped heading ("COS" from "COS+CO"): the start of a longer store
+  // name, when it isn't itself a word on the list.
+  if (ws.length === 1 && joined.length === 3 && !LEXICON.has(joined) && !ABBREVIATIONS[joined]) {
+    for (const s of STORE_WORDS) if (s.length >= 5 && s.startsWith(joined)) return true
+  }
   return ws.every(w => STORE_WORDS.has(w) || STORE_WORDS.has(correctStore(w)))
 }
 

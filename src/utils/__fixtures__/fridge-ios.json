@@ -1,0 +1,191 @@
+{
+ "note": "Fridge whiteboard (Daily Planner) as read on iOS 27 in the simulator: Vision OCR lines and the on-device model's raw items.",
+ "ocrLines": [
+  {
+   "text": "DAILY PLANNER",
+   "x": 0.0968,
+   "y": 0.6602,
+   "width": 0.3267,
+   "height": 0.0327
+  },
+  {
+   "text": "COS",
+   "x": 0.1348,
+   "y": 0.6253,
+   "width": 0.0923,
+   "height": 0.0343
+  },
+  {
+   "text": "cooMing Spray",
+   "x": 0.4277,
+   "y": 0.6286,
+   "width": 0.2855,
+   "height": 0.0435
+  },
+  {
+   "text": "Comin",
+   "x": 0.4277,
+   "y": 0.6021,
+   "width": 0.1533,
+   "height": 0.0293
+  },
+  {
+   "text": "TOCO SAUCE",
+   "x": 0.4253,
+   "y": 0.5557,
+   "width": 0.2328,
+   "height": 0.0352
+  },
+  {
+   "text": "Noan",
+   "x": 0.1236,
+   "y": 0.5345,
+   "width": 0.1149,
+   "height": 0.0323
+  },
+  {
+   "text": "Graza olive oil onion powder",
+   "x": 0.1199,
+   "y": 0.491,
+   "width": 0.5787,
+   "height": 0.0802
+  },
+  {
+   "text": "Wipes",
+   "x": 0.1322,
+   "y": 0.4677,
+   "width": 0.1236,
+   "height": 0.0323
+  },
+  {
+   "text": "Tomander",
+   "x": 0.4163,
+   "y": 0.4625,
+   "width": 0.2823,
+   "height": 0.0685
+  },
+  {
+   "text": "HAPPINESS",
+   "x": 0.7241,
+   "y": 0.6121,
+   "width": 0.0201,
+   "height": 0.0517
+  },
+  {
+   "text": "Pickles",
+   "x": 0.4419,
+   "y": 0.267,
+   "width": 0.1623,
+   "height": 0.033
+  },
+  {
+   "text": "hit pomfier",
+   "x": 0.1638,
+   "y": 0.1724,
+   "width": 0.2155,
+   "height": 0.0302
+  },
+  {
+   "text": "(REATIVITY",
+   "x": 0.727,
+   "y": 0.4569,
+   "width": 0.0172,
+   "height": 0.0496
+  },
+  {
+   "text": "SMILES",
+   "x": 0.727,
+   "y": 0.3901,
+   "width": 0.0172,
+   "height": 0.0323
+  },
+  {
+   "text": "BELIEVE",
+   "x": 0.7241,
+   "y": 0.3082,
+   "width": 0.0201,
+   "height": 0.0453
+  },
+  {
+   "text": "TRUST",
+   "x": 0.7213,
+   "y": 0.2435,
+   "width": 0.023,
+   "height": 0.0302
+  },
+  {
+   "text": "LOVE",
+   "x": 0.7241,
+   "y": 0.181,
+   "width": 0.0172,
+   "height": 0.0237
+  }
+ ],
+ "modelItems": [
+  {
+   "name": "Cosmetics",
+   "parents": []
+  },
+  {
+   "name": "Cooming Spray",
+   "parents": []
+  },
+  {
+   "name": "Comin",
+   "parents": []
+  },
+  {
+   "name": "Tomato Sauce",
+   "parents": []
+  },
+  {
+   "name": "Graza Olive Oil Onion Powder",
+   "parents": []
+  },
+  {
+   "name": "Wipes",
+   "parents": []
+  },
+  {
+   "name": "Tomander",
+   "parents": []
+  },
+  {
+   "name": "Pickles",
+   "parents": [
+    "Pickles"
+   ]
+  },
+  {
+   "name": "Hit Pomfier",
+   "parents": [
+    "Pickles",
+    "Graza Olive Oil Onion Powder"
+   ]
+  },
+  {
+   "name": "Reactivity",
+   "parents": []
+  },
+  {
+   "name": "Smiles",
+   "parents": []
+  },
+  {
+   "name": "Believe",
+   "parents": []
+  },
+  {
+   "name": "Trust",
+   "parents": []
+  },
+  {
+   "name": "Love",
+   "parents": []
+  },
+  {
+   "name": "Air Purifier",
+   "parents": []
+  }
+ ]
+}
