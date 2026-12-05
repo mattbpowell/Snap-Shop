@@ -80,6 +80,12 @@ struct ParsedGroceryItem {
     @Guide(description: "The product name in Title Case, as a shopper would write it. It MUST be something sold in a grocery, household, or drugstore aisle. When correcting messy handwriting or OCR, choose the most common store product that fits the letters and the rest of the list (e.g. \"Italian Seasoning\", never an unrelated dictionary word like a medical condition). Fix only obvious errors; never substitute a different item.")
     let name: String
 
+    // Written amounts: a typed amount column, a count beside a handwritten
+    // item, a pack size. Described WITHOUT example values on purpose —
+    // greedy decoding copies examples into the output.
+    @Guide(description: "The amount written next to this item — a count, multiplier, weight, volume, or pack size — copied exactly as written. Empty when no amount is written for this item, and empty for ingredients you added for a dish. Never estimate or invent an amount.")
+    let quantity: String
+
     @Guide(description: "The grocery store section where this item is typically found.")
     let section: GrocerySection
 
@@ -119,6 +125,7 @@ final class ParseProgressEmitter {
         let completed: [[String: Any]] = all.dropLast().compactMap { item in
             guard let name = item.name, !name.isEmpty else { return nil }
             var d: [String: Any] = ["name": name]
+            if let q = item.quantity, !q.isEmpty { d["quantity"] = q }
             if let section = item.section { d["section"] = section.displayName }
             if let dishes = item.forDishes { d["forDishes"] = dishes }
             return d
@@ -142,6 +149,7 @@ extension ParsedGroceryList {
         items.map { item in
             [
                 "name": item.name,
+                "quantity": item.quantity,
                 "section": item.section.displayName,
                 "forDishes": item.forDishes,
                 "needsClarification": item.needsClarification,

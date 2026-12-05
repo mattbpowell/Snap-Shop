@@ -82,6 +82,9 @@ export function stepFor(unit) {
   return FRACTIONAL.has(unit) ? 0.5 : 1
 }
 
+// [count] [×] N-pack — "2 6-pack", "2x 6-packs", "6-pack", "12pk", "6 pack"
+const PACK_RE = /(?:^|\s)(?:(\d{1,2})\s*[x×]?\s+)?(\d{1,2})\s*-?\s*(?:pack|pk|pck)s?\.?(?=\s|$)/i
+
 const NUM = '(\\d+\\s*[½¼¾⅓⅔]|\\d+\\/\\d+|\\d+(?:\\.\\d+)?|[½¼¾⅓⅔])'
 const UNIT_WORD = '([a-zA-Z]+|#)'
 
@@ -97,6 +100,24 @@ export function extractQuantity(rawName) {
   const name = String(rawName || '').trim()
   if (!name) return { name, quantity: null }
   let m
+
+  // Pack sizes are part of the PRODUCT, the count is the quantity:
+  //   "sparkling water 2 6-pack" → "sparkling water 6-Pack" · 2 ea
+  //   "6-pack beer" / "beer 12pk" → "beer 6-Pack" / "beer 12-Pack" (no count)
+  // A plural with no count ("3 packs") is a count of packages — left to the
+  // unit rules below (pkg).
+  if ((m = name.match(PACK_RE))) {
+    const count = m[1] ? Number(m[1]) : null
+    const plural = /s\.?$/i.test(m[0].trim())
+    if (count || !plural) {
+      const rest = `${name.slice(0, m.index)} ${name.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ').trim()
+      const inner = count ? { name: rest, quantity: null } : extractQuantity(rest)
+      return {
+        name: `${inner.name} ${Number(m[2])}-Pack`.trim(),
+        quantity: count ? formatQuantity(count, 'ea') : inner.quantity,
+      }
+    }
+  }
 
   // "x2", "2x", "×2" at either end
   if ((m = name.match(/^(?:[x×]\s*(\d+)|(\d+)\s*[x×])\s+(.+)$/i))) {
@@ -131,4 +152,27 @@ export function extractQuantity(rawName) {
     }
   }
   return { name, quantity: null }
+}
+
+/**
+ * Is this text ONLY an amount (a separate cell in a typed table, or a count
+ * written beside an item)? Returns { quantity, pack } or null.
+ *   "×6" / "x6" / "6x"  → { quantity: "6 ea" }
+ *   "1Gal" / "1 Gal"    → { quantity: "1 gal" }
+ *   "12 ct"             → { quantity: "12 ea" }
+ *   "2 6-pack"          → { quantity: "2 ea", pack: "6-Pack" }
+ *   "3" / "(3)"         → { quantity: "3 ea" }
+ *   "milk", "7UP", "V8" → null
+ */
+export function parseAmountOnly(text) {
+  const t = String(text || '').trim().replace(/^[-–:(\s]+|[)\s.]+$/g, '')
+  if (!t) return null
+  if (/^\d{1,2}$/.test(t) && Number(t) > 0) return { quantity: formatQuantity(Number(t), 'ea') }
+  // Parse it as if it followed an item; it's amount-only if nothing but the
+  // placeholder (or the placeholder + a pack size) is left over.
+  const { name, quantity } = extractQuantity(`item ${t}`)
+  const pack = name.match(/^item (\d+-Pack)$/i)
+  if (name.toLowerCase() === 'item' && quantity) return { quantity }
+  if (pack) return { quantity, pack: pack[1] }
+  return null
 }

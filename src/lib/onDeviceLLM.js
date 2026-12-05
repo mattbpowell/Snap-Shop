@@ -94,7 +94,7 @@ OCR misreads handwriting. Correct each item to the real store product whose spel
 
 Expand shopping shorthand and abbreviations into the full product name. A "+" or "&" joining two different products means two separate items; expand any abbreviated words in them.
 
-Output each item once, in Title Case, with its correct store section. Do not invent items that are not written.
+Output each item once, in Title Case, with its correct store section. Do not invent items that are not written. When an amount is written beside an item (in the same row or line), copy it into that item's quantity.
 
 forDishes stays empty for every item unless the person wrote the name of a cooked dish or meal; only then output the dish name as its own entry (forDishes empty) and add 4 to 8 ingredients for it with forDishes set to that written dish name.
 
@@ -189,7 +189,8 @@ function normalizeItem(raw) {
   const parents = Array.isArray(raw?.forDishes)
     ? raw.forDishes.map(d => String(d).trim()).filter(Boolean)
     : []
-  return { name, section, parents, needsClarification: Boolean(raw?.needsClarification) }
+  const quantity = typeof raw?.quantity === 'string' ? raw.quantity.trim() : ''
+  return { name, section, parents, quantity, needsClarification: Boolean(raw?.needsClarification) }
 }
 
 // ── OCR cleanup ───────────────────────────────────────────────────────────
