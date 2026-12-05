@@ -6,11 +6,26 @@ import { toTitleCase } from '../utils/titleCase.js'
 import { extractQuantity } from '../utils/quantity.js'
 import { getMe } from '../lib/identity.js'
 import { mergeLists } from '../lib/listSync.js'
+import { planMerge } from '../utils/mergeSnap.js'
 
 // Every change is stamped with when + which phone made it, so Shop together
 // can merge two phones' lists item by item (see src/lib/listSync.js).
 const stamp = (item) => ({ ...item, updatedAt: Date.now(), updatedBy: getMe().id })
 const tombstone = (id) => ({ id, at: Date.now() })
+
+/**
+ * A list can hold several snaps: `sources: [{ id, image, lines, addedAt }]`.
+ * Lists saved before that had a single `source` — read it as snap 1.
+ */
+export function listSources(list) {
+  if (Array.isArray(list?.sources)) return list.sources
+  return list?.source?.lines?.length ? [{ id: 's1', ...list.source }] : []
+}
+function withSources(list) {
+  if (!list || Array.isArray(list.sources) || !list.source) return list
+  const { source, ...rest } = list
+  return { ...rest, sources: listSources(list) }
+}
 
 // Every name that enters the list goes through Title Case — scans, typed
 // lists, ✨ suggestions, manual edits, and lists restored from storage.
@@ -33,7 +48,7 @@ function loadActive() {
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (parsed && Array.isArray(parsed.items)) {
-      return { ...parsed, items: parsed.items.map(withCleanName) }
+      return withSources({ ...parsed, items: parsed.items.map(withCleanName) })
     }
   } catch {}
   return null
@@ -59,12 +74,10 @@ export function useList() {
       try {
         localStorage.setItem(ACTIVE_KEY, JSON.stringify(list))
       } catch {
-        // Storage full (the snap photo is the big part) — keep the list and
-        // its coverage lines, drop just the image.
+        // Storage full (the snap photos are the big part) — keep the list
+        // and its coverage lines, drop just the images.
         try {
-          const slim = list.source?.image
-            ? { ...list, source: { ...list.source, image: null } }
-            : list
+          const slim = { ...list, sources: listSources(list).map(src => ({ ...src, image: null })) }
           localStorage.setItem(ACTIVE_KEY, JSON.stringify(slim))
         } catch {}
       }
@@ -85,7 +98,7 @@ export function useList() {
       id: genId(),
       createdAt: Date.now(),
       items: safeItems,
-      ...(source?.lines?.length ? { source } : {})
+      sources: source?.lines?.length ? [{ id: 's1', ...source, addedAt: Date.now() }] : []
     }
     setList(newList)
     return newList
@@ -181,16 +194,47 @@ export function useList() {
   // Mark a snap line 'added' / 'dismissed' (or back to 'skipped').
   const setCoverageStatus = useCallback((lineId, status) => {
     setList(prev => {
-      if (!prev?.source?.lines) return prev
+      const sources = listSources(prev)
+      if (!sources.length) return prev
       return {
-        ...prev,
-        source: {
-          ...prev.source,
-          lines: prev.source.lines.map(l => (l.id === lineId ? { ...l, status } : l))
-        }
+        ...withSources(prev),
+        sources: sources.map(src => ({
+          ...src,
+          lines: src.lines.map(l => (l.id === lineId ? { ...l, status } : l))
+        }))
       }
     })
   }, [])
+
+  // ── Add another snap to this list ──────────────────────────────────────
+  // Merges without duplicates (src/utils/mergeSnap.js): duplicates keep the
+  // existing item (id, check state, edits); a missing quantity or extra dish
+  // link is filled in. Returns the plan — `conflicts` (both snaps give a
+  // different amount) are for the caller to ask the user about.
+  const appendSnap = useCallback((incoming, source = null) => {
+    if (!list) return null
+    const clean = incoming.map(i => stamp(withCleanName({ ...i, checked: false })))
+    const plan = planMerge(list.items, clean)
+    const snapId = genId()
+    const newSource = source?.lines?.length
+      ? { id: snapId, image: source.image, addedAt: Date.now(),
+          lines: source.lines.map(l => ({ ...l, id: `${snapId}-${l.id}` })) }
+      : null
+    setList(prev => {
+      if (!prev) return prev
+      const items = prev.items.map(it => {
+        const patch = plan.patches.get(it.id)
+        return patch ? stamp({ ...it, ...patch }) : it
+      })
+      const base = withSources(prev)
+      return {
+        ...base,
+        items: [...items, ...plan.additions],
+        sources: [...listSources(base), ...(newSource ? [newSource] : [])]
+      }
+    })
+    return plan
+  }, [list])
 
   // ── Shop together ────────────────────────────────────────────────────
   // Merge the other phone's copy of the SAME list (item-level LWW).
@@ -198,8 +242,9 @@ export function useList() {
     setList(prev => {
       if (!prev || prev.id !== remote?.id) return prev
       const merged = mergeLists(prev, remote)
-      // Keep our local-only snap photo/coverage.
-      return prev.source ? { ...merged, source: prev.source } : merged
+      // Keep our local-only snap photos/coverage.
+      const sources = listSources(prev)
+      return sources.length ? { ...merged, sources } : merged
     })
   }, [])
 
@@ -234,6 +279,7 @@ export function useList() {
     clearChecked,
     archiveAndReset,
     discardList,
-    setCoverageStatus
+    setCoverageStatus,
+    appendSnap
   }
 }

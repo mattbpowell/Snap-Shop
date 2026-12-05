@@ -18,7 +18,7 @@ import {
 // How long the "Found N items ✓" moment holds before the list appears.
 const DONE_HOLD_MS = 1100
 
-export function UploadScreen({ onListReady, existingList, onResume, history, scanTrigger = 0, onJoinTrip }) {
+export function UploadScreen({ onListReady, existingList, onResume, history, scanTrigger = 0, onJoinTrip, appendTo, onCancelAppend }) {
   const {
     loading,
     status,
@@ -179,18 +179,46 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
 
       {/* Hero */}
       <section className="mt-7 mb-6 animate-fade-up" style={{ animationDelay: '60ms' }}>
-        <h1 className="display text-[40px] leading-[1.02] font-extrabold text-ink-950">
-          Snap your list.
-          <br />
-          <span className="text-ai animate-shimmer">We’ll do the rest.</span>
-        </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-ink-500 max-w-[34ch]">
-          Whiteboard, napkin, or screenshot — Apple Intelligence turns it into a
-          sorted, tappable checklist. Right on your phone.
-        </p>
+        {appendTo ? (
+          <>
+            <h1 className="display text-[40px] leading-[1.02] font-extrabold text-ink-950">
+              Add another snap.
+              <br />
+              <span className="text-ai animate-shimmer">We’ll merge it in.</span>
+            </h1>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-500 max-w-[34ch]">
+              New items join your list. Anything already on it stays put — no doubles.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="display text-[40px] leading-[1.02] font-extrabold text-ink-950">
+              Snap your list.
+              <br />
+              <span className="text-ai animate-shimmer">We’ll do the rest.</span>
+            </h1>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-500 max-w-[34ch]">
+              Whiteboard, napkin, or screenshot — Apple Intelligence turns it into a
+              sorted, tappable checklist. Right on your phone.
+            </p>
+          </>
+        )}
       </section>
 
-      {existingList && existingList.items.length > 0 && (
+      {appendTo && (
+        <div className="w-full mb-5 flex items-center gap-3 p-3.5 rounded-3xl bg-ink-950 text-white shadow-lift animate-fade-up">
+          <span className="flex-none w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center text-lg" aria-hidden>＋</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold">Adding to your list</span>
+            <span className="block text-xs text-white/60">{appendTo.items.length} items already on it</span>
+          </span>
+          <button type="button" onClick={onCancelAppend} className="flex-none h-9 px-3.5 rounded-full bg-white/10 text-sm font-semibold active:scale-95 transition">
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {!appendTo && existingList && existingList.items.length > 0 && (
         <button
           type="button"
           onClick={onResume}
@@ -209,7 +237,7 @@ export function UploadScreen({ onListReady, existingList, onResume, history, sca
         </button>
       )}
 
-      {onJoinTrip && (
+      {onJoinTrip && !appendTo && (
         <button
           type="button"
           onClick={onJoinTrip}

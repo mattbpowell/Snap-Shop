@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { filterOcrLines } from '../utils/ocrFilter.js'
 import { useSuppressDock } from '../lib/nativeDock.js'
@@ -28,9 +28,16 @@ function summarize(lines) {
   return { total: real.length, onList, dismissed, skipped, noise: lines.filter(l => IGNORED.has(l.status)) }
 }
 
-export function SnapCoverageCard({ source, onAddLine, onStatus }) {
+export function SnapCoverageCard({ sources, onAddLine, onStatus }) {
   const [showPhoto, setShowPhoto] = useState(false)
   const [showNoise, setShowNoise] = useState(false)
+  // Several snaps on one list: a switcher picks which one this card shows
+  // (newest first selected).
+  const [index, setIndex] = useState(sources.length - 1)
+  // A snap was just added → show it.
+  useEffect(() => { setIndex(sources.length - 1) }, [sources.length])
+  const current = Math.min(index, sources.length - 1)
+  const source = sources[current]
   const lines = source?.lines || []
   if (!lines.length) return null
   const { total, onList, dismissed, skipped, noise } = summarize(lines)
@@ -58,7 +65,9 @@ export function SnapCoverageCard({ source, onAddLine, onStatus }) {
           {allGood ? <CheckIcon size={16} strokeWidth={2.6} /> : <SnapGlyph />}
         </span>
         <div className="flex-1 min-w-0">
-          <h3 className="display text-[15px] font-bold text-ink-950">From your snap</h3>
+          <h3 className="display text-[15px] font-bold text-ink-950">
+            {sources.length > 1 ? `From your snaps` : 'From your snap'}
+          </h3>
           <p className="text-xs text-ink-400">
             {allGood
               ? `All ${total} line${total === 1 ? '' : 's'} accounted for`
@@ -75,6 +84,26 @@ export function SnapCoverageCard({ source, onAddLine, onStatus }) {
           </button>
         )}
       </header>
+
+      {sources.length > 1 && (
+        <div className="mt-3 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Snaps">
+          {sources.map((src, i) => (
+            <button
+              key={src.id}
+              type="button"
+              role="tab"
+              aria-selected={i === current}
+              onClick={() => setIndex(i)}
+              className={
+                'flex-none h-8 px-3 rounded-full text-xs font-semibold transition active:scale-95 ' +
+                (i === current ? 'bg-ink-950 text-white' : 'bg-ink-50 text-ink-500')
+              }
+            >
+              Snap {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Accounted-for meter */}
       <div className="mt-3 h-1.5 rounded-full bg-ink-100 overflow-hidden" aria-hidden>
