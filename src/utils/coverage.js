@@ -17,6 +17,7 @@
  * appear anywhere in the text on the snap (possible model inventions).
  */
 import { filterOcrLines } from './ocrFilter.js'
+import { extractQuantity } from './quantity.js'
 import { correctWord, editDistance, expandAbbreviations, isProductish, isStoreHeading, refineParsedItems, suggestProduct } from './productCleanup.js'
 
 const STOP = new Set(['and', 'the', 'for', 'of', 'a', 'an', 'to', 'w', 'with', 'or', 'x', 'more', 'some', 'get', 'need', 'buy'])
@@ -101,7 +102,10 @@ export function buildCoverage(ocrLines, items) {
       const kept = filterOcrLines([line])[0]
       if (!kept) return { ...base, status: 'noise' }
       if (isStoreHeading(kept.text)) return { ...base, status: 'heading' }
-      const tokens = words(kept.text)
+      // Match on the product part only — a written amount ("×6", "1 Gal")
+      // is never a missing item. Keep the amount for recovery.
+      const { name: namePart, quantity: lineQty } = extractQuantity(kept.text)
+      const tokens = words(namePart)
       if (!tokens.length) return { ...base, status: 'noise' }
       const hit = matchTokens(tokens, vocab)
       if (hit.every(Boolean)) return { ...base, status: 'used' }
@@ -110,7 +114,7 @@ export function buildCoverage(ocrLines, items) {
       // from the whole line as written (the noise filter may have stripped
       // words like "mon" that are really part of an item).
       const partial = hit.some(Boolean)
-      const leftover = partial ? tokens.filter((_, i) => !hit[i]).join(' ') : text
+      const leftover = partial ? tokens.filter((_, i) => !hit[i]).join(' ') : extractQuantity(text).name
       const { text: suggestion, corrected } = suggestProduct(leftover)
       if (!suggestion) return { ...base, status: partial ? 'used' : 'noise' }
       // The corrected spelling may already be on the list ("Aursado" →
@@ -125,6 +129,7 @@ export function buildCoverage(ocrLines, items) {
         leftover,
         suggestion,
         guessed: corrected,
+        ...(lineQty && !partial ? { quantity: lineQty } : {}),
       }
     })
 }
@@ -176,8 +181,29 @@ export function recoverItems(lines) {
     if (l.status === 'partial' && l.guessed) continue
     if (l.guessed && l.suggestion.trim().split(/\s+/).length > 1) continue
     for (const part of refineParsedItems([{ name: l.suggestion }])) {
-      out.push({ name: part.name, from: l.text, guessed: Boolean(l.guessed) })
+      out.push({ name: part.name, from: l.text, guessed: Boolean(l.guessed), quantity: l.quantity || null })
     }
   }
   return out
+}
+
+/**
+ * The snap line an item came from: the line whose words cover the most of
+ * the item's name (≥ half). Used to read the amount written on that row.
+ * Returns the raw line text, or null.
+ */
+export function lineForItem(item, ocrLines) {
+  const itemWords = words(item?.name)
+  if (!itemWords.length || !Array.isArray(ocrLines)) return null
+  let best = null
+  let bestScore = 0
+  for (const line of ocrLines) {
+    const vocab = new Set(words(extractQuantity(line.text).name))
+    if (!vocab.size) continue
+    const joined = [...vocab].join('')
+    vocab.add(joined)
+    const score = itemWords.filter(w => wordMatches(w, vocab)).length / itemWords.length
+    if (score > bestScore) { best = line.text; bestScore = score }
+  }
+  return bestScore >= 0.5 ? best : null
 }

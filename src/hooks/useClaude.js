@@ -10,6 +10,8 @@ import { canRecognizeTextOnDevice, recognizeTextOnDevice } from '../lib/platform
 import { filterOcrLines } from '../utils/ocrFilter.js'
 import { buildCoverage, findUnsupportedItems, recoverItems } from '../utils/coverage.js'
 import { refineParsedItems } from '../utils/productCleanup.js'
+import { joinRowFragments } from '../utils/ocrRows.js'
+import { resolveQuantity, sourceHasAmounts } from '../utils/itemQuantity.js'
 import GROCERY_LEXICON from '../data/groceryLexicon.js'
 import {
   checkAppleIntelligence,
@@ -643,10 +645,15 @@ export function useClaude() {
           // "From your snap" coverage check — every line of text on the
           // photo, matched against the final list, so the user can see what
           // was skipped — and is the input for the OCR fallback path below.
-          const ocrPromise = recognizeTextOnDevice(base64, { customWords: GROCERY_LEXICON }).catch(e => {
-            console.log('[parseList] Vision OCR failed:', e?.message)
-            return []
-          })
+          // Rows of a typed table come back split (all names, then all
+          // amounts) — rejoin them so "oranges ×6" stays one line for the
+          // model, the coverage check, and recovery.
+          const ocrPromise = recognizeTextOnDevice(base64, { customWords: GROCERY_LEXICON })
+            .then(joinRowFragments)
+            .catch(e => {
+              console.log('[parseList] Vision OCR failed:', e?.message)
+              return []
+            })
           // Final pass for every photo path: match the list against the
           // snap's text, AUTO-ADD lines the model skipped that are clearly
           // products (spelling guesses get flagged), then rebuild coverage
@@ -660,7 +667,7 @@ export function useClaude() {
                 name,
                 original: r.from,
                 category: categorizeItem(name),
-                quantity: null,
+                quantity: r.quantity || null,
                 note: r.guessed ? `Read “${r.from}” on your snap — check the spelling` : null,
                 flagged: r.guessed,
                 checked: false,
@@ -696,7 +703,10 @@ export function useClaude() {
               const unsupported = findUnsupportedItems(parsed, ocrLines)
               if (parsed.length > 0) {
                 const items = parsed.map((p, idx) => {
-                  const name = normalizeItemName(p.name)
+                  // Amount: the item's own row on the snap, else the model's
+                  // quantity field; pack size goes on the name.
+                  const q = resolveQuantity({ name: p.name, parents: p.parents, modelQuantity: p.quantity }, ocrLines, { trustModel: sourceHasAmounts(ocrLines) })
+                  const name = normalizeItemName(q.name)
                   // Photographed meal plans behave like typed ones: dish
                   // headers come through plain; generated ingredients carry
                   // their parent dish(es) as a "for <Dish>" note. Ambiguous
@@ -713,9 +723,13 @@ export function useClaude() {
                     category: p.section && p.section !== 'Other'
                       ? p.section
                       : categorizeItem(name),
-                    quantity: null,
-                    note: notOnSnap ? 'Couldn’t find this in the text on your snap' : note,
-                    flagged: Boolean(p.needsClarification) || notOnSnap,
+                    quantity: q.quantity,
+                    note: notOnSnap
+                      ? 'Couldn’t find this in the text on your snap'
+                      : q.conflict
+                        ? `Amount unclear — snap says ${q.conflict.snap}, AI read ${q.conflict.ai}`
+                        : note,
+                    flagged: Boolean(p.needsClarification) || notOnSnap || Boolean(q.conflict),
                     checked: false,
                   }
                 })
@@ -748,7 +762,8 @@ export function useClaude() {
               const enoughSurvived = parsed.length >= Math.ceil(filtered.length * 0.6)
               if (parsed.length > 0 && enoughSurvived) {
                 const items = parsed.map(p => {
-                  const name = normalizeItemName(p.name)
+                  const q = resolveQuantity({ name: p.name, parents: p.parents, modelQuantity: p.quantity }, ocrLines, { trustModel: sourceHasAmounts(ocrLines) })
+                  const name = normalizeItemName(q.name)
                   return {
                     id: genId(),
                     name,
@@ -758,9 +773,9 @@ export function useClaude() {
                     category: p.section && p.section !== 'Other'
                       ? p.section
                       : categorizeItem(name),
-                    quantity: null,
-                    note: null,
-                    flagged: Boolean(p.needsClarification),
+                    quantity: q.quantity,
+                    note: q.conflict ? `Amount unclear — snap says ${q.conflict.snap}, AI read ${q.conflict.ai}` : null,
+                    flagged: Boolean(p.needsClarification) || Boolean(q.conflict),
                     checked: false,
                   }
                 })
@@ -839,7 +854,10 @@ export function useClaude() {
               throw new Error('Apple Intelligence returned no items — try rephrasing')
             }
             const items = parsed.map(entry => {
-              const name = normalizeItemName(entry.name)
+              // Typed list: no snap rows — the model's quantity field (and
+              // any amount left in the name, via useList) decide.
+              const q = resolveQuantity({ name: entry.name, parents: entry.parents, modelQuantity: entry.quantity }, [], { trustModel: sourceHasAmounts(text.split(/[\n,]+/)) })
+              const name = normalizeItemName(q.name)
               const note = entry.parents && entry.parents.length > 0
                 ? `for ${entry.parents.join(', ')}`
                 : null
@@ -850,7 +868,7 @@ export function useClaude() {
                 category: entry.section && entry.section !== 'Other'
                   ? entry.section
                   : categorizeItem(name),
-                quantity: null,
+                quantity: q.quantity,
                 note,
                 flagged: Boolean(entry.needsClarification),
                 checked: false,

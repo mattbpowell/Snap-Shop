@@ -84,8 +84,12 @@ function cleanLine(line) {
 
   // Strip calendar words, keep the remainder ("Tacos Tuesday" → "Tacos").
   const words = text.split(/\s+/)
+  // Numbers and amounts ("12", "×6", "1Gal") are kept — they're quantities.
+  // (A line left with no letters at all, like a bare date "13", is still
+  // dropped below.)
   const kept = words.filter(w => {
     const n = normToken(w)
+    if (/\d/.test(w)) return true
     return n.length > 0 && !CALENDAR_WORDS.has(n)
   })
   if (kept.length === 0) return null
